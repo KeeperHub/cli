@@ -13,20 +13,18 @@ import (
 	"github.com/keeperhub/cli/cmd/execute"
 	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/execrecovery"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
+	"github.com/keeperhub/cli/pkg/khapi"
 )
 
 func newContractCallFactory(ios *iostreams.IOStreams, srv *httptest.Server) *cmdutil.Factory {
-	client := khhttp.NewClient(khhttp.ClientOptions{
-		Host:       srv.URL,
-		AppVersion: "test",
-		IOStreams:  ios,
+	client := khapi.NewClient(khapi.ClientOptions{
+		Host: srv.URL,
 	})
 	return &cmdutil.Factory{
 		IOStreams: ios,
-		HTTPClient: func() (*khhttp.Client, error) {
+		HTTPClient: func() (*khapi.Client, error) {
 			return client, nil
 		},
 		Config: func() (config.Config, error) {

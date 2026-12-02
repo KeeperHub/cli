@@ -9,9 +9,9 @@ import (
 
 	"github.com/jedib0t/go-pretty/v6/table"
 	"github.com/keeperhub/cli/internal/execrecovery"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	"github.com/keeperhub/cli/pkg/khapi"
 	"github.com/spf13/cobra"
 )
 
@@ -206,7 +206,7 @@ func verifyExecReceipts(sr *ExecStatusResponse) error {
 	return nil
 }
 
-func watchExecStatus(f *cmdutil.Factory, client *khhttp.Client, host, executionID string, requireVerified bool, p *output.Printer) error {
+func watchExecStatus(f *cmdutil.Factory, client *khapi.Client, host, executionID string, requireVerified bool, p *output.Printer) error {
 	isTTY := f.IOStreams.IsTerminal()
 
 	for {

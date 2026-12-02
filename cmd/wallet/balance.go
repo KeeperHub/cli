@@ -7,9 +7,9 @@ import (
 	"strings"
 
 	"github.com/jedib0t/go-pretty/v6/table"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	"github.com/keeperhub/cli/pkg/khapi"
 	"github.com/spf13/cobra"
 )
 
@@ -134,7 +134,7 @@ func NewBalanceCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 
 			host := cmdutil.ResolveHost(cmd, cfg)
-			apiURL := khhttp.BuildBaseURL(host) + "/api/user/wallet/balances"
+			apiURL := khapi.BuildBaseURL(host) + "/api/user/wallet/balances"
 
 			req, err := client.NewRequest(http.MethodGet, apiURL, nil)
 			if err != nil {
@@ -148,7 +148,7 @@ func NewBalanceCmd(f *cmdutil.Factory) *cobra.Command {
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusOK {
-				return khhttp.NewAPIError(resp)
+				return khapi.NewAPIError(resp)
 			}
 
 			var balances BalancesResponse

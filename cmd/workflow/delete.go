@@ -8,9 +8,9 @@ import (
 	"strings"
 
 	"github.com/jedib0t/go-pretty/v6/table"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	"github.com/keeperhub/cli/pkg/khapi"
 	"github.com/spf13/cobra"
 )
 
@@ -59,7 +59,7 @@ func NewDeleteCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 			host := cmdutil.ResolveHost(cmd, cfg)
 
-			url := khhttp.BuildBaseURL(host) + "/api/workflows/" + workflowID
+			url := khapi.BuildBaseURL(host) + "/api/workflows/" + workflowID
 			if force {
 				url += "?force=true"
 			}
@@ -82,7 +82,7 @@ func NewDeleteCmd(f *cmdutil.Factory) *cobra.Command {
 				return fmt.Errorf("workflow %s has existing runs that prevent deletion", workflowID)
 			}
 			if resp.StatusCode != http.StatusOK {
-				return khhttp.NewAPIError(resp)
+				return khapi.NewAPIError(resp)
 			}
 
 			var result map[string]interface{}

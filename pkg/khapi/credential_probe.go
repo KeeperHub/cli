@@ -1,4 +1,4 @@
-package khhttp
+package khapi
 
 // CredentialProbePath is the endpoint used to decide whether a stored
 // credential is actually accepted by the server.

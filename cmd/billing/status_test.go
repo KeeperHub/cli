@@ -8,19 +8,19 @@ import (
 
 	"github.com/keeperhub/cli/cmd/billing"
 	"github.com/keeperhub/cli/internal/config"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
+	"github.com/keeperhub/cli/pkg/khapi"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func newBillingFactory(server *httptest.Server, ios *iostreams.IOStreams) *cmdutil.Factory {
-	client := khhttp.NewClient(khhttp.ClientOptions{Host: server.URL, AppVersion: "1.0.0"})
+	client := khapi.NewClient(khapi.ClientOptions{Host: server.URL})
 	return &cmdutil.Factory{
 		AppVersion: "1.0.0",
-		IOStreams:   ios,
-		HTTPClient: func() (*khhttp.Client, error) { return client, nil },
+		IOStreams:  ios,
+		HTTPClient: func() (*khapi.Client, error) { return client, nil },
 		Config:     func() (config.Config, error) { return config.Config{DefaultHost: server.URL}, nil },
 	}
 }
@@ -116,9 +116,9 @@ func TestTotalOverageDollars_ExcludesInvoicedAndNonPending(t *testing.T) {
 	invoiceID := "in_1"
 	sub := billing.SubscriptionResponse{
 		OverageCharges: []billing.OverageCharge{
-			{TotalChargeCents: 350, Status: "pending", ProviderInvoiceID: nil},        // owed
-			{TotalChargeCents: 125, Status: "paid", ProviderInvoiceID: &invoiceID},     // already invoiced
-			{TotalChargeCents: 200, Status: "billed", ProviderInvoiceID: nil},          // not pending
+			{TotalChargeCents: 350, Status: "pending", ProviderInvoiceID: nil},     // owed
+			{TotalChargeCents: 125, Status: "paid", ProviderInvoiceID: &invoiceID}, // already invoiced
+			{TotalChargeCents: 200, Status: "billed", ProviderInvoiceID: nil},      // not pending
 		},
 	}
 	// Matches the billing UI: only providerInvoiceId==nil AND status=="pending".

@@ -7,9 +7,9 @@ import (
 	"net/http"
 
 	"github.com/jedib0t/go-pretty/v6/table"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	"github.com/keeperhub/cli/pkg/khapi"
 	"github.com/spf13/cobra"
 )
 
@@ -37,7 +37,7 @@ func NewSwitchCmd(f *cmdutil.Factory) *cobra.Command {
 				return fmt.Errorf("reading config: %w", err)
 			}
 
-			baseURL := khhttp.BuildBaseURL(cmdutil.ResolveHost(cmd, cfg))
+			baseURL := khapi.BuildBaseURL(cmdutil.ResolveHost(cmd, cfg))
 
 			// Step 1: Resolve slug to organization ID.
 			listReq, err := client.NewRequest(http.MethodGet, baseURL+"/api/organizations", nil)
@@ -52,7 +52,7 @@ func NewSwitchCmd(f *cmdutil.Factory) *cobra.Command {
 			defer listResp.Body.Close()
 
 			if listResp.StatusCode != http.StatusOK {
-				return khhttp.NewAPIError(listResp)
+				return khapi.NewAPIError(listResp)
 			}
 
 			var orgs []Organization
@@ -90,7 +90,7 @@ func NewSwitchCmd(f *cmdutil.Factory) *cobra.Command {
 			defer setActiveResp.Body.Close()
 
 			if setActiveResp.StatusCode != http.StatusOK {
-				return khhttp.NewAPIError(setActiveResp)
+				return khapi.NewAPIError(setActiveResp)
 			}
 
 			var sessionResult map[string]interface{}

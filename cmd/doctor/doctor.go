@@ -13,9 +13,11 @@ import (
 
 	"github.com/keeperhub/cli/internal/agentic"
 	internalauth "github.com/keeperhub/cli/internal/auth"
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/internal/config"
+	"github.com/keeperhub/cli/internal/version"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
+	"github.com/keeperhub/cli/pkg/khapi"
 	"github.com/spf13/cobra"
 )
 
@@ -155,7 +157,7 @@ func doGet(ctx context.Context, client *http.Client, host, url string) (*http.Re
 	if err != nil {
 		return nil, err
 	}
-	khhttp.ApplyHostHeaders(req, host)
+	config.ApplyHostHeaders(req, host)
 	// Every doctor check runs through here, and none of them used to send a
 	// credential. The auth check only appeared to pass because it probed an
 	// endpoint that answers 200 to anonymous callers; the wallet and spend-cap
@@ -191,7 +193,7 @@ func checkAuth(ctx context.Context, f *cmdutil.Factory) CheckResult {
 	// null session for unauthenticated callers instead of 401. Switching on the
 	// status code therefore reported every caller as authenticated, including
 	// callers with no credential stored at all.
-	url := khhttp.BuildBaseURL(host) + khhttp.CredentialProbePath
+	url := khapi.BuildBaseURL(host) + khapi.CredentialProbePath
 	resp, err := doGet(ctx, client, host, url)
 	if err != nil {
 		if isContextTimeout(err) {
@@ -224,7 +226,7 @@ func checkAPI(ctx context.Context, f *cmdutil.Factory) CheckResult {
 		return CheckResult{Status: "fail", Message: "could not create HTTP client"}
 	}
 
-	url := khhttp.BuildBaseURL(host) + "/api/health"
+	url := khapi.BuildBaseURL(host) + "/api/health"
 	start := time.Now()
 	resp, err := doGet(ctx, client, host, url)
 	latency := time.Since(start)
@@ -263,7 +265,7 @@ func checkWallet(ctx context.Context, f *cmdutil.Factory) CheckResult {
 		return CheckResult{Status: "warn", Message: "could not check wallet"}
 	}
 
-	url := khhttp.BuildBaseURL(host) + "/api/user"
+	url := khapi.BuildBaseURL(host) + "/api/user"
 	resp, err := doGet(ctx, client, host, url)
 	if err != nil {
 		if isContextTimeout(err) {
@@ -315,7 +317,7 @@ func checkSpendCap(ctx context.Context, f *cmdutil.Factory) CheckResult {
 		return CheckResult{Status: "warn", Message: "could not check spend cap"}
 	}
 
-	url := khhttp.BuildBaseURL(host) + "/api/billing/subscription"
+	url := khapi.BuildBaseURL(host) + "/api/billing/subscription"
 	resp, err := doGet(ctx, client, host, url)
 	if err != nil {
 		if isContextTimeout(err) {
@@ -367,7 +369,7 @@ func checkChains(ctx context.Context, f *cmdutil.Factory) CheckResult {
 		return CheckResult{Status: "fail", Message: "could not check chain service"}
 	}
 
-	url := khhttp.BuildBaseURL(host) + "/api/chains"
+	url := khapi.BuildBaseURL(host) + "/api/chains"
 	resp, err := doGet(ctx, client, host, url)
 	if err != nil {
 		if isContextTimeout(err) {
@@ -392,7 +394,7 @@ func checkChains(ctx context.Context, f *cmdutil.Factory) CheckResult {
 
 // checkCLIVersion reports the current CLI version, and warns if it is older
 // than the floor the server advertises via the KH-Minimum-CLI-Version
-// response header (see khhttp.MinimumVersionHeader).
+// response header (see version.MinimumHeader).
 func checkCLIVersion(ctx context.Context, f *cmdutil.Factory) CheckResult {
 	v := f.AppVersion
 	if v == "" || v == "dev" || strings.HasPrefix(v, "v0.0.0") {
@@ -410,7 +412,7 @@ func checkCLIVersion(ctx context.Context, f *cmdutil.Factory) CheckResult {
 		return CheckResult{Status: "pass", Message: localVersion}
 	}
 
-	url := khhttp.BuildBaseURL(host) + "/api/health"
+	url := khapi.BuildBaseURL(host) + "/api/health"
 	resp, err := doGet(ctx, client, host, url)
 	if err != nil {
 		// No server to compare against -- report the local version rather
@@ -420,11 +422,11 @@ func checkCLIVersion(ctx context.Context, f *cmdutil.Factory) CheckResult {
 	defer resp.Body.Close()
 	_, _ = io.Copy(io.Discard, resp.Body)
 
-	minimum := resp.Header.Get(khhttp.MinimumVersionHeader)
+	minimum := resp.Header.Get(version.MinimumHeader)
 	if minimum == "" {
 		return CheckResult{Status: "pass", Message: localVersion}
 	}
-	if khhttp.SemverLessThan(current, minimum) {
+	if version.SemverLessThan(current, minimum) {
 		return CheckResult{
 			Status:  "warn",
 			Message: fmt.Sprintf("%s is outdated; minimum required is %s. Run: kh update", localVersion, minimum),
@@ -443,7 +445,7 @@ func abbreviateAddr(addr string) string {
 
 // stripURL removes the raw URL from an error message to avoid leaking test server addresses.
 func stripURL(msg, host string) string {
-	return strings.ReplaceAll(msg, khhttp.BuildBaseURL(host), "<host>")
+	return strings.ReplaceAll(msg, khapi.BuildBaseURL(host), "<host>")
 }
 
 // TestableCmd wraps the doctor command with a parent that carries root persistent
@@ -514,12 +516,12 @@ func checkAgenticWallet(ctx context.Context, f *cmdutil.Factory) CheckResult {
 	}
 
 	req, err := http.NewRequestWithContext(
-		ctx, http.MethodGet, khhttp.BuildBaseURL(host)+agenticCreditPath, nil,
+		ctx, http.MethodGet, khapi.BuildBaseURL(host)+agenticCreditPath, nil,
 	)
 	if err != nil {
 		return CheckResult{Status: "warn", Message: "could not check agentic wallet"}
 	}
-	khhttp.ApplyHostHeaders(req, host)
+	config.ApplyHostHeaders(req, host)
 	// A GET signs over an empty body. The platform rejects a timestamp more
 	// than five minutes from its own clock.
 	agentic.SignRequest(req, cfg, "", time.Now())

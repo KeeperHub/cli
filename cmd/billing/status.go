@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"net/http"
 
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	"github.com/keeperhub/cli/pkg/khapi"
 	"github.com/spf13/cobra"
 )
 
@@ -75,7 +75,7 @@ func NewStatusCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 
 			host := cmdutil.ResolveHost(cmd, cfg)
-			url := khhttp.BuildBaseURL(host) + "/api/billing/subscription"
+			url := khapi.BuildBaseURL(host) + "/api/billing/subscription"
 
 			req, err := client.NewRequest(http.MethodGet, url, nil)
 			if err != nil {
@@ -93,7 +93,7 @@ func NewStatusCmd(f *cmdutil.Factory) *cobra.Command {
 				return nil
 			}
 			if resp.StatusCode != http.StatusOK {
-				return khhttp.NewAPIError(resp)
+				return khapi.NewAPIError(resp)
 			}
 
 			var sub SubscriptionResponse

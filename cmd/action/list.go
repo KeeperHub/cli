@@ -6,9 +6,9 @@ import (
 	"net/http"
 
 	"github.com/jedib0t/go-pretty/v6/table"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	"github.com/keeperhub/cli/pkg/khapi"
 	"github.com/spf13/cobra"
 )
 
@@ -57,7 +57,7 @@ func NewListCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 
 			host := cmdutil.ResolveHost(cmd, cfg)
-			apiURL := khhttp.BuildBaseURL(host) + "/api/integrations"
+			apiURL := khapi.BuildBaseURL(host) + "/api/integrations"
 			if category != "" {
 				apiURL += "?category=" + category
 			}
@@ -74,7 +74,7 @@ func NewListCmd(f *cmdutil.Factory) *cobra.Command {
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusOK {
-				return khhttp.NewAPIError(resp)
+				return khapi.NewAPIError(resp)
 			}
 
 			var integrations []Integration

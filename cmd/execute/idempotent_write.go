@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/keeperhub/cli/internal/execrecovery"
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/pkg/khapi"
 )
 
 const inProgressBackoff = 200 * time.Millisecond
@@ -21,7 +21,7 @@ const inProgressBackoffMax = 2 * time.Second
 //
 //	idempotency_in_progress -> retry the same key until deadline
 //	idempotency_conflict    -> fail; never mint a new key
-func postIdempotentJSON(client *khhttp.Client, url string, body []byte, idemKey string, deadline time.Time) (*http.Response, error) {
+func postIdempotentJSON(client *khapi.Client, url string, body []byte, idemKey string, deadline time.Time) (*http.Response, error) {
 	backoff := inProgressBackoff
 	for {
 		req, err := client.NewRequest(http.MethodPost, url, bytes.NewReader(body))
@@ -71,6 +71,6 @@ func postIdempotentJSON(client *khhttp.Client, url string, body []byte, idemKey 
 		if msg == "" {
 			msg = http.StatusText(http.StatusConflict)
 		}
-		return nil, &khhttp.APIError{StatusCode: http.StatusConflict, Body: raw, Message: msg}
+		return nil, &khapi.APIError{StatusCode: http.StatusConflict, Body: raw, Message: msg}
 	}
 }

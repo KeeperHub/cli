@@ -1,4 +1,4 @@
-package khhttp
+package khapi
 
 import (
 	"encoding/json"
@@ -35,7 +35,7 @@ func (e *APIError) Error() string {
 func NewAPIError(resp *http.Response) *APIError {
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody))
 	if err != nil {
 		return &APIError{
 			StatusCode: resp.StatusCode,

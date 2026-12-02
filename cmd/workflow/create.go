@@ -8,9 +8,9 @@ import (
 	"os"
 
 	"github.com/jedib0t/go-pretty/v6/table"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	"github.com/keeperhub/cli/pkg/khapi"
 	"github.com/spf13/cobra"
 )
 
@@ -165,7 +165,7 @@ surfaces at execution time.`,
 				return err
 			}
 
-			url := khhttp.BuildBaseURL(host) + "/api/workflows/create"
+			url := khapi.BuildBaseURL(host) + "/api/workflows/create"
 			req, err := client.NewRequest(http.MethodPost, url, bytes.NewReader(bodyBytes))
 			if err != nil {
 				return err
@@ -182,7 +182,7 @@ surfaces at execution time.`,
 				return fmt.Errorf("HTTP 401: unauthorized, run 'kh auth login' first")
 			}
 			if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
-				return khhttp.NewAPIError(resp)
+				return khapi.NewAPIError(resp)
 			}
 
 			var result createResponse

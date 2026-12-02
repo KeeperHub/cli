@@ -5,9 +5,9 @@ import (
 	"testing"
 
 	"github.com/keeperhub/cli/internal/config"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
+	"github.com/keeperhub/cli/pkg/khapi"
 	"github.com/spf13/cobra"
 )
 
@@ -31,8 +31,8 @@ func TestAgenticWrapperInvokesExplicitBinary(t *testing.T) {
 	f := &cmdutil.Factory{
 		AppVersion: "1.0.0",
 		IOStreams:  ios,
-		HTTPClient: func() (*khhttp.Client, error) {
-			return khhttp.NewClient(khhttp.ClientOptions{Host: "https://app.keeperhub.com", AppVersion: "1.0.0"}), nil
+		HTTPClient: func() (*khapi.Client, error) {
+			return khapi.NewClient(khapi.ClientOptions{Host: "https://app.keeperhub.com"}), nil
 		},
 		Config: func() (config.Config, error) {
 			return config.Config{DefaultHost: "app.keeperhub.com"}, nil

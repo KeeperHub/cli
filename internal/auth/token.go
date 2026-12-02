@@ -7,7 +7,8 @@ import (
 	"strings"
 	"time"
 
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/internal/config"
+	"github.com/keeperhub/cli/pkg/khapi"
 )
 
 // AuthMethod describes how the token was resolved.
@@ -75,12 +76,12 @@ func FetchTokenInfo(host, token string) (TokenInfo, error) {
 func fetchSessionInfo(host, token string) (TokenInfo, error) {
 	client := &http.Client{Timeout: 10 * time.Second}
 
-	req, err := http.NewRequest(http.MethodGet, khhttp.BuildBaseURL(host)+"/api/auth/get-session", nil)
+	req, err := http.NewRequest(http.MethodGet, khapi.BuildBaseURL(host)+"/api/auth/get-session", nil)
 	if err != nil {
 		return TokenInfo{}, fmt.Errorf("creating session request: %w", err)
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
-	khhttp.ApplyHostHeaders(req, host)
+	config.ApplyHostHeaders(req, host)
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -144,14 +145,14 @@ func fetchAPIKeyInfo(host, token string) (TokenInfo, error) {
 	// kh_ validated, including revoked and fabricated keys.
 	req, err := http.NewRequest(
 		http.MethodGet,
-		khhttp.BuildBaseURL(host)+khhttp.CredentialProbePath,
+		khapi.BuildBaseURL(host)+khapi.CredentialProbePath,
 		nil,
 	)
 	if err != nil {
 		return TokenInfo{}, fmt.Errorf("creating validation request: %w", err)
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
-	khhttp.ApplyHostHeaders(req, host)
+	config.ApplyHostHeaders(req, host)
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -180,12 +181,12 @@ func fetchAPIKeyInfo(host, token string) (TokenInfo, error) {
 }
 
 func fetchOrgDetails(client *http.Client, host, token, orgID string) (string, string) {
-	req, err := http.NewRequest(http.MethodGet, khhttp.BuildBaseURL(host)+"/api/organizations/"+orgID, nil)
+	req, err := http.NewRequest(http.MethodGet, khapi.BuildBaseURL(host)+"/api/organizations/"+orgID, nil)
 	if err != nil {
 		return "", ""
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
-	khhttp.ApplyHostHeaders(req, host)
+	config.ApplyHostHeaders(req, host)
 
 	resp, err := client.Do(req)
 	if err != nil || resp.StatusCode != http.StatusOK {

@@ -15,8 +15,8 @@ import (
 	"testing"
 
 	"github.com/keeperhub/cli/cmd/doctor"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/pkg/iostreams"
+	"github.com/keeperhub/cli/pkg/khapi"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -35,7 +35,7 @@ func TestDoctorCmd_AuthFailsWhenCredentialIsRefused(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	svr := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		if r.URL.Path == khhttp.CredentialProbePath {
+		if r.URL.Path == khapi.CredentialProbePath {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -91,7 +91,7 @@ func TestDoctorCmd_AuthDoesNotProbeTheAnonymousTolerantEndpoint(t *testing.T) {
 
 	mu.Lock()
 	defer mu.Unlock()
-	assert.True(t, seen[khhttp.CredentialProbePath], "auth check should probe the credential endpoint")
+	assert.True(t, seen[khapi.CredentialProbePath], "auth check should probe the credential endpoint")
 	// get-session answers 200 to anyone, so probing it can only produce a
 	// false green.
 	assert.False(t, seen["/api/auth/get-session"], "auth check must not probe get-session")

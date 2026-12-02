@@ -7,10 +7,10 @@ import (
 	"github.com/keeperhub/cli/cmd"
 	"github.com/keeperhub/cli/internal/auth"
 	"github.com/keeperhub/cli/internal/config"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/internal/version"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
+	"github.com/keeperhub/cli/pkg/khapi"
 	"github.com/spf13/cobra"
 )
 
@@ -55,15 +55,15 @@ func main() {
 
 	f := &cmdutil.Factory{
 		AppVersion: version.Version,
-		IOStreams:   ios,
+		IOStreams:  ios,
 		OrgID:      resolveOrgFlag,
 		Config: func() (config.Config, error) {
 			return config.ReadConfig()
 		},
 		BaseURL: func() string {
-			return khhttp.BuildBaseURL(resolveActiveHost())
+			return khapi.BuildBaseURL(resolveActiveHost())
 		},
-		HTTPClient: func() (*khhttp.Client, error) {
+		HTTPClient: func() (*khapi.Client, error) {
 			activeHost := resolveActiveHost()
 
 			hosts, err := config.ReadHosts()
@@ -85,14 +85,12 @@ func main() {
 
 			entry, _ := hosts.HostEntry(activeHost)
 
-			return khhttp.NewClient(khhttp.ClientOptions{
+			return cmdutil.NewAPIClient(khapi.ClientOptions{
 				Host:        activeHost,
 				Token:       resolved.Token,
-				Headers:     khhttp.MergeCloudflareAccessEnv(entry.Headers),
+				Headers:     khapi.MergeCloudflareAccessEnv(entry.Headers),
 				OrgOverride: resolveOrgFlag(),
-				IOStreams:    ios,
-				AppVersion:  version.Version,
-			}), nil
+			}, version.Version, ios.ErrOut), nil
 		},
 	}
 

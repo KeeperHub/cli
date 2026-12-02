@@ -1,4 +1,4 @@
-package khhttp
+package khapi
 
 import "strings"
 

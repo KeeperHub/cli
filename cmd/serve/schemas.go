@@ -6,8 +6,8 @@ import (
 	"io"
 	"net/http"
 
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	"github.com/keeperhub/cli/pkg/khapi"
 )
 
 // SchemasResponse is the correct shape of the /api/mcp/schemas response.
@@ -51,7 +51,7 @@ func fetchMCPSchemas(f *cmdutil.Factory) (*SchemasResponse, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, khhttp.NewAPIError(resp)
+		return nil, khapi.NewAPIError(resp)
 	}
 
 	body, err := io.ReadAll(resp.Body)

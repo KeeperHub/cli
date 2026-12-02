@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/jedib0t/go-pretty/v6/table"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	"github.com/keeperhub/cli/pkg/khapi"
 	"github.com/spf13/cobra"
 )
 
@@ -73,7 +73,7 @@ See also: kh r st, kh r l`,
 			}
 			host := cmdutil.ResolveHost(cmd, cfg)
 
-			execURL := khhttp.BuildBaseURL(host) + "/api/workflow/" + workflowID + "/execute"
+			execURL := khapi.BuildBaseURL(host) + "/api/workflow/" + workflowID + "/execute"
 			req, err := client.NewRequest(http.MethodPost, execURL, bytes.NewBufferString("{}"))
 			if err != nil {
 				return err
@@ -87,7 +87,7 @@ See also: kh r st, kh r l`,
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusAccepted {
-				return khhttp.NewAPIError(resp)
+				return khapi.NewAPIError(resp)
 			}
 
 			var execResp executeResponse
@@ -115,7 +115,7 @@ See also: kh r st, kh r l`,
 	return cmd
 }
 
-func runWaitLoop(f *cmdutil.Factory, client *khhttp.Client, host, executionID string, timeout time.Duration, p *output.Printer) error {
+func runWaitLoop(f *cmdutil.Factory, client *khapi.Client, host, executionID string, timeout time.Duration, p *output.Printer) error {
 	deadline := time.Now().Add(timeout)
 	pollInterval := 2 * time.Second
 
@@ -180,8 +180,8 @@ func runWaitLoop(f *cmdutil.Factory, client *khhttp.Client, host, executionID st
 	return nil
 }
 
-func fetchStatus(client *khhttp.Client, host, executionID string) (*statusResponse, error) {
-	statusURL := khhttp.BuildBaseURL(host) + "/api/workflows/executions/" + executionID + "/status"
+func fetchStatus(client *khapi.Client, host, executionID string) (*statusResponse, error) {
+	statusURL := khapi.BuildBaseURL(host) + "/api/workflows/executions/" + executionID + "/status"
 	req, err := client.NewRequest(http.MethodGet, statusURL, nil)
 	if err != nil {
 		return nil, err
@@ -194,7 +194,7 @@ func fetchStatus(client *khhttp.Client, host, executionID string) (*statusRespon
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, khhttp.NewAPIError(resp)
+		return nil, khapi.NewAPIError(resp)
 	}
 
 	var sr statusResponse

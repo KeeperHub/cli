@@ -1,11 +1,6 @@
-package khhttp
+package khapi
 
-import (
-	"net/http"
-	"os"
-
-	"github.com/keeperhub/cli/internal/config"
-)
+import "os"
 
 // Cloudflare Access env vars. CF_ACCESS_CLIENT_ID + CF_ACCESS_CLIENT_SECRET
 // is the service-token pair used by CI; CF_AUTHORIZATION carries the
@@ -49,24 +44,4 @@ func MergeCloudflareAccessEnv(base map[string]string) map[string]string {
 		}
 	}
 	return out
-}
-
-// HeadersForHost returns the set of headers to apply to a request targeting
-// host: per-host entries from hosts.yml with Cloudflare Access env vars merged
-// on top. Used by code paths that build their own *http.Client and bypass the
-// shared khhttp.Client (auth token validation, doctor checks).
-func HeadersForHost(host string) map[string]string {
-	hosts, err := config.ReadHosts()
-	if err != nil {
-		return MergeCloudflareAccessEnv(nil)
-	}
-	entry, _ := hosts.HostEntry(host)
-	return MergeCloudflareAccessEnv(entry.Headers)
-}
-
-// ApplyHostHeaders sets per-host headers (hosts.yml + CF env) on req.
-func ApplyHostHeaders(req *http.Request, host string) {
-	for k, v := range HeadersForHost(host) {
-		req.Header.Set(k, v)
-	}
 }

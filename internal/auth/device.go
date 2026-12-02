@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/keeperhub/cli/internal/config"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/pkg/iostreams"
+	"github.com/keeperhub/cli/pkg/khapi"
 	"golang.org/x/term"
 )
 
@@ -46,7 +46,7 @@ func DeviceLogin(host string, ios *iostreams.IOStreams) (string, error) {
 		}
 	}
 
-	baseURL := khhttp.BuildBaseURL(host)
+	baseURL := khapi.BuildBaseURL(host)
 	codeResp, err := requestDeviceCode(ctx, baseURL, hostHeaders)
 	if err != nil {
 		return "", err

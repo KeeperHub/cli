@@ -15,9 +15,9 @@ import (
 
 	"github.com/keeperhub/cli/cmd/doctor"
 	"github.com/keeperhub/cli/internal/config"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
+	"github.com/keeperhub/cli/pkg/khapi"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -30,11 +30,8 @@ func newDoctorFactory(ios *iostreams.IOStreams, svr *httptest.Server) *cmdutil.F
 		Config: func() (config.Config, error) {
 			return config.Config{DefaultHost: svr.URL}, nil
 		},
-		HTTPClient: func() (*khhttp.Client, error) {
-			return khhttp.NewClient(khhttp.ClientOptions{
-				AppVersion: "1.2.3",
-				IOStreams:  ios,
-			}), nil
+		HTTPClient: func() (*khapi.Client, error) {
+			return khapi.NewClient(khapi.ClientOptions{}), nil
 		},
 	}
 }

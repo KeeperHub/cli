@@ -12,7 +12,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/pkg/khapi"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -59,7 +59,7 @@ func TestFetchTokenInfo_ProbesAnAuthRequiredEndpoint(t *testing.T) {
 
 	// Guards against regressing onto an endpoint that tolerates anonymous
 	// callers - the defect this replaced.
-	assert.Equal(t, khhttp.CredentialProbePath, gotPath)
+	assert.Equal(t, khapi.CredentialProbePath, gotPath)
 	assert.NotEqual(t, "/api/workflows", gotPath)
 	assert.Equal(t, "Bearer kh_valid", gotAuth)
 }

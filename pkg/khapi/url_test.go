@@ -1,9 +1,9 @@
-package khhttp_test
+package khapi_test
 
 import (
 	"testing"
 
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/pkg/khapi"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -47,7 +47,7 @@ func TestBuildBaseURL(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := khhttp.BuildBaseURL(tt.input)
+			got := khapi.BuildBaseURL(tt.input)
 			assert.Equal(t, tt.want, got)
 		})
 	}

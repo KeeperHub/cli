@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"net/http"
 
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	"github.com/keeperhub/cli/pkg/khapi"
 	"github.com/spf13/cobra"
 )
 
@@ -48,7 +48,7 @@ func NewDeployCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 
 			host := cmdutil.ResolveHost(cmd, cfg)
-			url := khhttp.BuildBaseURL(host) + "/api/workflows/" + templateID + "/duplicate"
+			url := khapi.BuildBaseURL(host) + "/api/workflows/" + templateID + "/duplicate"
 
 			var bodyData map[string]interface{}
 			if name != "" {
@@ -75,7 +75,7 @@ func NewDeployCmd(f *cmdutil.Factory) *cobra.Command {
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
-				return khhttp.NewAPIError(resp)
+				return khapi.NewAPIError(resp)
 			}
 
 			var result duplicateResponse
