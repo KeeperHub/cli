@@ -74,7 +74,7 @@ func FetchTokenInfo(host, token string) (TokenInfo, error) {
 }
 
 func fetchSessionInfo(host, token string) (TokenInfo, error) {
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: khapi.CheckRedirect}
 
 	req, err := http.NewRequest(http.MethodGet, khapi.BuildBaseURL(host)+"/api/auth/get-session", nil)
 	if err != nil {
@@ -137,7 +137,7 @@ func fetchSessionInfo(host, token string) (TokenInfo, error) {
 // API keys don't have session data, so we probe /api/workflows to confirm
 // the key is accepted and extract org info from the response context.
 func fetchAPIKeyInfo(host, token string) (TokenInfo, error) {
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: khapi.CheckRedirect}
 
 	// Must be an endpoint that requires auth. This previously probed
 	// /api/workflows, which resolves auth with required:false and answers 200

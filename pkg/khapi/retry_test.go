@@ -2,6 +2,7 @@ package khapi_test
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -107,4 +108,43 @@ func TestRateLimitRetryWaitIsReported(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, []time.Duration{time.Second}, waits)
+}
+
+func TestPersistentServerErrorReturnsAPIError(t *testing.T) {
+	var calls, conns atomic.Int32
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		// Retry-After keeps the default backoff from sleeping between attempts.
+		w.Header().Set("Retry-After", "0")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(`{"error":"maintenance","request_id":"req_9"}`))
+	}))
+	srv.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			conns.Add(1)
+		}
+	}
+	srv.Start()
+	defer srv.Close()
+
+	client := khapi.NewClient(khapi.ClientOptions{Host: srv.URL})
+	_, err := client.DoJSON(context.Background(), http.MethodGet, "/api/x", nil, nil)
+
+	var apiErr *khapi.APIError
+	require.ErrorAs(t, err, &apiErr)
+	assert.Equal(t, "HTTP 503: maintenance (request_id: req_9)", apiErr.Error())
+	assert.Equal(t, int32(4), calls.Load(), "one attempt plus three retries")
+	assert.Equal(t, int32(1), conns.Load(), "discarded responses are drained so the connection is reused")
+}
+
+func TestUnrecoverableTransportErrorNamesTheAttempts(t *testing.T) {
+	client := khapi.NewClient(khapi.ClientOptions{})
+	req, err := client.NewRequest(http.MethodGet, "ftp://127.0.0.1:1/api/x", nil)
+	require.NoError(t, err)
+
+	resp, err := client.Do(req)
+
+	assert.Nil(t, resp)
+	require.ErrorContains(t, err, "giving up after 1 attempt(s)")
+	assert.ErrorContains(t, err, "unsupported protocol scheme")
 }

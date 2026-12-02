@@ -48,6 +48,10 @@ func NewDeleteCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 			defer listResp.Body.Close()
 
+			if listResp.StatusCode != http.StatusOK {
+				return khapi.NewAPIError(listResp)
+			}
+
 			var tags []Tag
 			if err := json.NewDecoder(listResp.Body).Decode(&tags); err != nil {
 				return fmt.Errorf("decoding tags: %w", err)

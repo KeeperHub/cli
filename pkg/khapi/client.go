@@ -57,7 +57,9 @@ const maxRetries = 3
 
 // NewClient creates a Client wrapping hashicorp/go-retryablehttp with
 // 3 retries, exponential backoff between 1s and 30s, and suppressed logging.
-// A 429 is retried only when it carries a Retry-After header.
+// A 429 is retried only when it carries a Retry-After header. When retries
+// run out on a response, that response is returned rather than an error.
+// A redirect to another origin carries no credentials or configured headers.
 func NewClient(opts ClientOptions) *Client {
 	rc := retryablehttp.NewClient()
 	rc.RetryMax = maxRetries
@@ -65,6 +67,8 @@ func NewClient(opts ClientOptions) *Client {
 	rc.RetryWaitMax = 30 * time.Second
 	rc.Logger = nil
 	rc.CheckRetry = checkRetry
+	rc.ErrorHandler = errorHandler
+	rc.HTTPClient.CheckRedirect = CheckRedirect
 
 	c := &Client{
 		inner:       rc,

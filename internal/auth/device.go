@@ -18,6 +18,9 @@ import (
 	"golang.org/x/term"
 )
 
+// deviceClient sends device-flow requests; credentials never follow a redirect to another origin.
+var deviceClient = &http.Client{CheckRedirect: khapi.CheckRedirect}
+
 type deviceCodeResponse struct {
 	DeviceCode              string `json:"device_code"`
 	UserCode                string `json:"user_code"`
@@ -89,7 +92,7 @@ func requestDeviceCode(ctx context.Context, baseURL string, headers map[string]s
 		req.Header.Set(k, v)
 	}
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := deviceClient.Do(req)
 	if err != nil {
 		return deviceCodeResponse{}, fmt.Errorf("requesting device code: %w", err)
 	}
@@ -162,7 +165,7 @@ func checkDeviceToken(ctx context.Context, baseURL, deviceCode string, headers m
 		req.Header.Set(k, v)
 	}
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := deviceClient.Do(req)
 	if err != nil {
 		return deviceTokenResponse{}, fmt.Errorf("polling device token: %w", err)
 	}

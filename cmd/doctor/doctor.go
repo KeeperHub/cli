@@ -133,7 +133,7 @@ func runDoctor(cmd *cobra.Command, f *cmdutil.Factory) error {
 // Doctor needs strict context cancellation semantics; we use a plain client
 // with no retry so timeouts are respected immediately.
 func getHTTPClient(_ *cmdutil.Factory) (*http.Client, error) {
-	return &http.Client{}, nil
+	return &http.Client{CheckRedirect: khapi.CheckRedirect}, nil
 }
 
 // getHost returns the configured host, falling back to the default.

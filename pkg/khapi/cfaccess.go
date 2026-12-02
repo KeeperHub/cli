@@ -1,7 +1,5 @@
 package khapi
 
-import "os"
-
 // Cloudflare Access env vars. CF_ACCESS_CLIENT_ID + CF_ACCESS_CLIENT_SECRET
 // is the service-token pair used by CI; CF_AUTHORIZATION carries the
 // cf_authorization JWT minted by `cloudflared access login` for interactive
@@ -13,15 +11,15 @@ const (
 )
 
 // MergeCloudflareAccessEnv returns base with Cloudflare Access headers added
-// from the environment. Env values take precedence over base entries with the
+// from the environment that getenv reads, usually os.Getenv. Env values take precedence over base entries with the
 // same key (matching the KH_API_KEY > hosts.yml precedence used elsewhere).
 //
 // Service-token headers are only added when both ID and secret are set, to
 // avoid sending half a credential pair.
-func MergeCloudflareAccessEnv(base map[string]string) map[string]string {
-	id := os.Getenv(envCFAccessClientID)
-	secret := os.Getenv(envCFAccessClientSecret)
-	cookie := os.Getenv(envCFAuthorization)
+func MergeCloudflareAccessEnv(getenv func(string) string, base map[string]string) map[string]string {
+	id := getenv(envCFAccessClientID)
+	secret := getenv(envCFAccessClientSecret)
+	cookie := getenv(envCFAuthorization)
 
 	if id == "" && secret == "" && cookie == "" {
 		return base

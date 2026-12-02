@@ -2,6 +2,7 @@ package khapi
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -73,4 +74,17 @@ func retryAfter(h http.Header, now time.Time) (time.Duration, bool) {
 	}
 
 	return min(wait, maxRetryAfter), true
+}
+
+// errorHandler hands the last response to the caller when retries run out on
+// one, so it surfaces as a normal *APIError. A transport or policy error is
+// returned with the attempt count, and any response that came with it is closed.
+func errorHandler(resp *http.Response, err error, attempts int) (*http.Response, error) {
+	if err == nil {
+		return resp, nil
+	}
+	if resp != nil {
+		resp.Body.Close()
+	}
+	return nil, fmt.Errorf("giving up after %d attempt(s): %w", attempts, err)
 }

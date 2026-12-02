@@ -74,3 +74,26 @@ func TestFetchTokenInfo_TreatsOtherFailuresAsInvalid(t *testing.T) {
 
 	require.Error(t, err)
 }
+
+func TestFetchTokenInfo_CredentialsDoNotFollowCrossOriginRedirect(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("CF_ACCESS_CLIENT_ID", "cf-id")
+	t.Setenv("CF_ACCESS_CLIENT_SECRET", "cf-secret")
+	var gotAuth, gotCF string
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		gotCF = r.Header.Get("CF-Access-Client-Secret")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer target.Close()
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+r.URL.Path, http.StatusFound)
+	}))
+	defer origin.Close()
+
+	_, err := FetchTokenInfo(origin.URL, "kh_valid")
+	require.NoError(t, err)
+
+	assert.Empty(t, gotAuth, "the API key must not reach another origin")
+	assert.Empty(t, gotCF, "access proxy credentials must not reach another origin")
+}

@@ -123,3 +123,21 @@ func TestListCmd_JQ(t *testing.T) {
 	out := strings.TrimSpace(outBuf.String())
 	assert.Equal(t, `"Alpha"`, out)
 }
+
+func TestListCmd_PersistentServerErrorShowsAPIError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Retry-After keeps the client from backing off between retries.
+		w.Header().Set("Retry-After", "0")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(`{"error":"maintenance","request_id":"req_9"}`))
+	}))
+	defer server.Close()
+
+	ios, _, _, _ := iostreams.Test()
+	cmd := project.NewProjectCmd(newProjectFactory(server, ios))
+	cmd.SetArgs([]string{"list"})
+	err := cmd.Execute()
+
+	require.Error(t, err)
+	assert.Equal(t, "HTTP 503: maintenance (request_id: req_9)", err.Error())
+}

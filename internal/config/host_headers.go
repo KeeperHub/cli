@@ -2,6 +2,7 @@ package config
 
 import (
 	"net/http"
+	"os"
 
 	"github.com/keeperhub/cli/pkg/khapi"
 )
@@ -16,7 +17,7 @@ func ApplyHostHeaders(req *http.Request, host string) {
 		entry, _ := hosts.HostEntry(host)
 		base = entry.Headers
 	}
-	for k, v := range khapi.MergeCloudflareAccessEnv(base) {
+	for k, v := range khapi.MergeCloudflareAccessEnv(os.Getenv, base) {
 		req.Header.Set(k, v)
 	}
 }

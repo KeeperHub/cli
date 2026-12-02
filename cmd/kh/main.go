@@ -88,7 +88,7 @@ func main() {
 			return cmdutil.NewAPIClient(khapi.ClientOptions{
 				Host:        activeHost,
 				Token:       resolved.Token,
-				Headers:     khapi.MergeCloudflareAccessEnv(entry.Headers),
+				Headers:     khapi.MergeCloudflareAccessEnv(os.Getenv, entry.Headers),
 				OrgOverride: resolveOrgFlag(),
 			}, version.Version, ios.ErrOut), nil
 		},
