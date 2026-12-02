@@ -7,7 +7,7 @@ require (
 	github.com/creativeprojects/go-selfupdate v1.5.2
 	github.com/itchyny/gojq v0.12.18
 	github.com/jedib0t/go-pretty/v6 v6.7.8
-	github.com/keeperhub/keeperhub-go v0.1.0
+	github.com/keeperhub/keeperhub-go v0.0.0-20261202182900-f5761f522015
 	github.com/modelcontextprotocol/go-sdk v1.4.1
 	github.com/spf13/cobra v1.10.0
 	github.com/stretchr/testify v1.11.1
@@ -54,6 +54,3 @@ require (
 	golang.org/x/text v0.37.0 // indirect
 	golang.org/x/time v0.14.0 // indirect
 )
-
-// Until keeperhub-go v0.1.0 is tagged, build against a local checkout.
-replace github.com/keeperhub/keeperhub-go => ../../keeperhub-go
