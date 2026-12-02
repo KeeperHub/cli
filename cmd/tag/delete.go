@@ -7,8 +7,9 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/pkg/cmdutil"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -37,7 +38,7 @@ func NewDeleteCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 
 			// Fetch tag name for display in the confirmation prompt.
-			listURL := khapi.BuildBaseURL(cmdutil.ResolveHost(cmd, cfg)) + "/api/tags"
+			listURL := config.BaseURL(cmdutil.ResolveHost(cmd, cfg)) + "/api/tags"
 			listReq, err := client.NewRequest(http.MethodGet, listURL, nil)
 			if err != nil {
 				return fmt.Errorf("building list request: %w", err)
@@ -49,7 +50,7 @@ func NewDeleteCmd(f *cmdutil.Factory) *cobra.Command {
 			defer listResp.Body.Close()
 
 			if listResp.StatusCode != http.StatusOK {
-				return khapi.NewAPIError(listResp)
+				return keeperhub.NewAPIError(listResp)
 			}
 
 			var tags []Tag
@@ -80,7 +81,7 @@ func NewDeleteCmd(f *cmdutil.Factory) *cobra.Command {
 				}
 			}
 
-			url := khapi.BuildBaseURL(cmdutil.ResolveHost(cmd, cfg)) + "/api/tags/" + tagID
+			url := config.BaseURL(cmdutil.ResolveHost(cmd, cfg)) + "/api/tags/" + tagID
 			req, err := client.NewRequest(http.MethodDelete, url, nil)
 			if err != nil {
 				return fmt.Errorf("building request: %w", err)
@@ -93,7 +94,7 @@ func NewDeleteCmd(f *cmdutil.Factory) *cobra.Command {
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusOK {
-				return khapi.NewAPIError(resp)
+				return keeperhub.NewAPIError(resp)
 			}
 
 			fmt.Fprintf(f.IOStreams.Out, "Deleted tag %s\n", tagID)

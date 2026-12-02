@@ -11,7 +11,7 @@ import (
 	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -24,8 +24,8 @@ func newPauseFactory(ios *iostreams.IOStreams, svr *httptest.Server) *cmdutil.Fa
 		Config: func() (config.Config, error) {
 			return config.Config{DefaultHost: svr.URL}, nil
 		},
-		HTTPClient: func() (*khapi.Client, error) {
-			return khapi.NewClient(khapi.ClientOptions{}), nil
+		HTTPClient: func() (*keeperhub.Client, error) {
+			return keeperhub.NewClient(keeperhub.ClientOptions{})
 		},
 	}
 }

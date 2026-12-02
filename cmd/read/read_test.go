@@ -11,13 +11,13 @@ import (
 	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func newReadFactory(rpcServer *httptest.Server, chainsServer *httptest.Server, ios *iostreams.IOStreams) *cmdutil.Factory {
-	client := khapi.NewClient(khapi.ClientOptions{Host: "test"})
+	client, clientErr := keeperhub.NewClient(keeperhub.ClientOptions{Host: "test"})
 	baseURL := ""
 	if chainsServer != nil {
 		baseURL = chainsServer.URL
@@ -25,7 +25,7 @@ func newReadFactory(rpcServer *httptest.Server, chainsServer *httptest.Server, i
 	return &cmdutil.Factory{
 		AppVersion: "1.0.0",
 		IOStreams:  ios,
-		HTTPClient: func() (*khapi.Client, error) { return client, nil },
+		HTTPClient: func() (*keeperhub.Client, error) { return client, clientErr },
 		Config: func() (config.Config, error) {
 			return config.Config{
 				RPC: map[string]string{
@@ -241,8 +241,8 @@ func TestReadCmd_RpcUrlFlag(t *testing.T) {
 	f := &cmdutil.Factory{
 		AppVersion: "1.0.0",
 		IOStreams:  ios,
-		HTTPClient: func() (*khapi.Client, error) {
-			return khapi.NewClient(khapi.ClientOptions{Host: "test"}), nil
+		HTTPClient: func() (*keeperhub.Client, error) {
+			return keeperhub.NewClient(keeperhub.ClientOptions{Host: "test"})
 		},
 		Config:  func() (config.Config, error) { return config.Config{}, nil },
 		BaseURL: func() string { return "" },

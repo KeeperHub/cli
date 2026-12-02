@@ -17,7 +17,7 @@ import (
 	"github.com/keeperhub/cli/internal/version"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -133,7 +133,7 @@ func runDoctor(cmd *cobra.Command, f *cmdutil.Factory) error {
 // Doctor needs strict context cancellation semantics; we use a plain client
 // with no retry so timeouts are respected immediately.
 func getHTTPClient(_ *cmdutil.Factory) (*http.Client, error) {
-	return &http.Client{CheckRedirect: khapi.CheckRedirect}, nil
+	return &http.Client{CheckRedirect: keeperhub.RedirectPolicy(version.CLIHeader)}, nil
 }
 
 // getHost returns the configured host, falling back to the default.
@@ -193,7 +193,7 @@ func checkAuth(ctx context.Context, f *cmdutil.Factory) CheckResult {
 	// null session for unauthenticated callers instead of 401. Switching on the
 	// status code therefore reported every caller as authenticated, including
 	// callers with no credential stored at all.
-	url := khapi.BuildBaseURL(host) + khapi.CredentialProbePath
+	url := config.BaseURL(host) + internalauth.CredentialProbePath
 	resp, err := doGet(ctx, client, host, url)
 	if err != nil {
 		if isContextTimeout(err) {
@@ -226,7 +226,7 @@ func checkAPI(ctx context.Context, f *cmdutil.Factory) CheckResult {
 		return CheckResult{Status: "fail", Message: "could not create HTTP client"}
 	}
 
-	url := khapi.BuildBaseURL(host) + "/api/health"
+	url := config.BaseURL(host) + "/api/health"
 	start := time.Now()
 	resp, err := doGet(ctx, client, host, url)
 	latency := time.Since(start)
@@ -265,7 +265,7 @@ func checkWallet(ctx context.Context, f *cmdutil.Factory) CheckResult {
 		return CheckResult{Status: "warn", Message: "could not check wallet"}
 	}
 
-	url := khapi.BuildBaseURL(host) + "/api/user"
+	url := config.BaseURL(host) + "/api/user"
 	resp, err := doGet(ctx, client, host, url)
 	if err != nil {
 		if isContextTimeout(err) {
@@ -317,7 +317,7 @@ func checkSpendCap(ctx context.Context, f *cmdutil.Factory) CheckResult {
 		return CheckResult{Status: "warn", Message: "could not check spend cap"}
 	}
 
-	url := khapi.BuildBaseURL(host) + "/api/billing/subscription"
+	url := config.BaseURL(host) + "/api/billing/subscription"
 	resp, err := doGet(ctx, client, host, url)
 	if err != nil {
 		if isContextTimeout(err) {
@@ -369,7 +369,7 @@ func checkChains(ctx context.Context, f *cmdutil.Factory) CheckResult {
 		return CheckResult{Status: "fail", Message: "could not check chain service"}
 	}
 
-	url := khapi.BuildBaseURL(host) + "/api/chains"
+	url := config.BaseURL(host) + "/api/chains"
 	resp, err := doGet(ctx, client, host, url)
 	if err != nil {
 		if isContextTimeout(err) {
@@ -412,7 +412,7 @@ func checkCLIVersion(ctx context.Context, f *cmdutil.Factory) CheckResult {
 		return CheckResult{Status: "pass", Message: localVersion}
 	}
 
-	url := khapi.BuildBaseURL(host) + "/api/health"
+	url := config.BaseURL(host) + "/api/health"
 	resp, err := doGet(ctx, client, host, url)
 	if err != nil {
 		// No server to compare against -- report the local version rather
@@ -445,7 +445,7 @@ func abbreviateAddr(addr string) string {
 
 // stripURL removes the raw URL from an error message to avoid leaking test server addresses.
 func stripURL(msg, host string) string {
-	return strings.ReplaceAll(msg, khapi.BuildBaseURL(host), "<host>")
+	return strings.ReplaceAll(msg, config.BaseURL(host), "<host>")
 }
 
 // TestableCmd wraps the doctor command with a parent that carries root persistent
@@ -516,7 +516,7 @@ func checkAgenticWallet(ctx context.Context, f *cmdutil.Factory) CheckResult {
 	}
 
 	req, err := http.NewRequestWithContext(
-		ctx, http.MethodGet, khapi.BuildBaseURL(host)+agenticCreditPath, nil,
+		ctx, http.MethodGet, config.BaseURL(host)+agenticCreditPath, nil,
 	)
 	if err != nil {
 		return CheckResult{Status: "warn", Message: "could not check agentic wallet"}

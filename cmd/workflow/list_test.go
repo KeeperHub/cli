@@ -12,17 +12,17 @@ import (
 	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func newWFListFactory(server *httptest.Server, ios *iostreams.IOStreams) *cmdutil.Factory {
-	client := khapi.NewClient(khapi.ClientOptions{Host: server.URL})
+	client, clientErr := keeperhub.NewClient(keeperhub.ClientOptions{Host: server.URL})
 	return &cmdutil.Factory{
 		AppVersion: "1.0.0",
 		IOStreams:  ios,
-		HTTPClient: func() (*khapi.Client, error) { return client, nil },
+		HTTPClient: func() (*keeperhub.Client, error) { return client, clientErr },
 		Config:     func() (config.Config, error) { return config.Config{DefaultHost: server.URL}, nil },
 	}
 }

@@ -10,7 +10,7 @@ import (
 	"github.com/keeperhub/cli/internal/version"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -61,9 +61,9 @@ func main() {
 			return config.ReadConfig()
 		},
 		BaseURL: func() string {
-			return khapi.BuildBaseURL(resolveActiveHost())
+			return config.BaseURL(resolveActiveHost())
 		},
-		HTTPClient: func() (*khapi.Client, error) {
+		HTTPClient: func() (*keeperhub.Client, error) {
 			activeHost := resolveActiveHost()
 
 			hosts, err := config.ReadHosts()
@@ -85,12 +85,12 @@ func main() {
 
 			entry, _ := hosts.HostEntry(activeHost)
 
-			return cmdutil.NewAPIClient(khapi.ClientOptions{
+			return cmdutil.NewAPIClient(keeperhub.ClientOptions{
 				Host:        activeHost,
 				Token:       resolved.Token,
-				Headers:     khapi.MergeCloudflareAccessEnv(os.Getenv, entry.Headers),
+				Headers:     keeperhub.MergeCloudflareAccessEnv(os.Getenv, entry.Headers),
 				OrgOverride: resolveOrgFlag(),
-			}, version.Version, ios.ErrOut), nil
+			}, version.Version, ios.ErrOut)
 		},
 	}
 

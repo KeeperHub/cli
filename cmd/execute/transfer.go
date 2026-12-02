@@ -8,10 +8,11 @@ import (
 	"time"
 
 	"github.com/jedib0t/go-pretty/v6/table"
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/execrecovery"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -125,14 +126,14 @@ func NewTransferCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 
 			deadline := time.Now().Add(timeout)
-			resp, err := postIdempotentJSON(client, khapi.BuildBaseURL(host)+"/api/execute/transfer", bodyBytes, idemKey, deadline)
+			resp, err := postIdempotentJSON(client, config.BaseURL(host)+"/api/execute/transfer", bodyBytes, idemKey, deadline)
 			if err != nil {
 				return err
 			}
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusAccepted {
-				return khapi.NewAPIError(resp)
+				return keeperhub.NewAPIError(resp)
 			}
 
 			var execResp transferResponse
@@ -194,13 +195,13 @@ func printTransferResult(p *output.Printer, execResp *transferResponse) error {
 	})
 }
 
-func pollExecStatus(f *cmdutil.Factory, client *khapi.Client, host, executionID string, timeout time.Duration, p *output.Printer) error {
+func pollExecStatus(f *cmdutil.Factory, client *keeperhub.Client, host, executionID string, timeout time.Duration, p *output.Printer) error {
 	deadline := time.Now().Add(timeout)
 
 	for {
 		statusResp, delay, serverSaysTerminal, err := fetchExecStatus(client, host, executionID)
 		if err != nil {
-			var apiErr *khapi.APIError
+			var apiErr *keeperhub.APIError
 			// R6: tolerate cold-start 404 until the wait deadline.
 			if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
 				if time.Now().After(deadline) {
@@ -248,8 +249,8 @@ func pollExecStatus(f *cmdutil.Factory, client *khapi.Client, host, executionID 
 
 // fetchExecStatus returns the execution status, the delay the server asked us to wait before
 // polling again, and whether the server declared the execution terminal via a hint of 0.
-func fetchExecStatus(client *khapi.Client, host, executionID string) (*ExecStatusResponse, time.Duration, bool, error) {
-	url := khapi.BuildBaseURL(host) + "/api/execute/" + executionID + "/status"
+func fetchExecStatus(client *keeperhub.Client, host, executionID string) (*ExecStatusResponse, time.Duration, bool, error) {
+	url := config.BaseURL(host) + "/api/execute/" + executionID + "/status"
 	req, err := client.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
 		return nil, 0, false, err
@@ -262,7 +263,7 @@ func fetchExecStatus(client *khapi.Client, host, executionID string) (*ExecStatu
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, 0, false, khapi.NewAPIError(resp)
+		return nil, 0, false, keeperhub.NewAPIError(resp)
 	}
 
 	delay, serverSaysTerminal := nextPollDelay(resp)

@@ -7,9 +7,10 @@ import (
 	"strings"
 
 	"github.com/jedib0t/go-pretty/v6/table"
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -37,7 +38,7 @@ func NewGetCmd(f *cmdutil.Factory) *cobra.Command {
 
 			query := args[0]
 			host := cmdutil.ResolveHost(cmd, cfg)
-			apiURL := khapi.BuildBaseURL(host) + "/api/integrations"
+			apiURL := config.BaseURL(host) + "/api/integrations"
 
 			req, err := client.NewRequest(http.MethodGet, apiURL, nil)
 			if err != nil {
@@ -51,7 +52,7 @@ func NewGetCmd(f *cmdutil.Factory) *cobra.Command {
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusOK {
-				return khapi.NewAPIError(resp)
+				return keeperhub.NewAPIError(resp)
 			}
 
 			var integrations []Integration

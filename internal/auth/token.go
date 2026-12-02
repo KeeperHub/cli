@@ -8,7 +8,8 @@ import (
 	"time"
 
 	"github.com/keeperhub/cli/internal/config"
-	"github.com/keeperhub/cli/pkg/khapi"
+	"github.com/keeperhub/cli/internal/version"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 )
 
 // AuthMethod describes how the token was resolved.
@@ -74,9 +75,9 @@ func FetchTokenInfo(host, token string) (TokenInfo, error) {
 }
 
 func fetchSessionInfo(host, token string) (TokenInfo, error) {
-	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: khapi.CheckRedirect}
+	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: keeperhub.RedirectPolicy(version.CLIHeader)}
 
-	req, err := http.NewRequest(http.MethodGet, khapi.BuildBaseURL(host)+"/api/auth/get-session", nil)
+	req, err := http.NewRequest(http.MethodGet, config.BaseURL(host)+"/api/auth/get-session", nil)
 	if err != nil {
 		return TokenInfo{}, fmt.Errorf("creating session request: %w", err)
 	}
@@ -137,7 +138,7 @@ func fetchSessionInfo(host, token string) (TokenInfo, error) {
 // API keys don't have session data, so we probe /api/workflows to confirm
 // the key is accepted and extract org info from the response context.
 func fetchAPIKeyInfo(host, token string) (TokenInfo, error) {
-	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: khapi.CheckRedirect}
+	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: keeperhub.RedirectPolicy(version.CLIHeader)}
 
 	// Must be an endpoint that requires auth. This previously probed
 	// /api/workflows, which resolves auth with required:false and answers 200
@@ -145,7 +146,7 @@ func fetchAPIKeyInfo(host, token string) (TokenInfo, error) {
 	// kh_ validated, including revoked and fabricated keys.
 	req, err := http.NewRequest(
 		http.MethodGet,
-		khapi.BuildBaseURL(host)+khapi.CredentialProbePath,
+		config.BaseURL(host)+CredentialProbePath,
 		nil,
 	)
 	if err != nil {
@@ -181,7 +182,7 @@ func fetchAPIKeyInfo(host, token string) (TokenInfo, error) {
 }
 
 func fetchOrgDetails(client *http.Client, host, token, orgID string) (string, string) {
-	req, err := http.NewRequest(http.MethodGet, khapi.BuildBaseURL(host)+"/api/organizations/"+orgID, nil)
+	req, err := http.NewRequest(http.MethodGet, config.BaseURL(host)+"/api/organizations/"+orgID, nil)
 	if err != nil {
 		return "", ""
 	}

@@ -8,10 +8,11 @@ import (
 	"time"
 
 	"github.com/jedib0t/go-pretty/v6/table"
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/execrecovery"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -95,7 +96,7 @@ func NewContractCallCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 
 			deadline := time.Now().Add(timeout)
-			resp, err := postIdempotentJSON(client, khapi.BuildBaseURL(host)+"/api/execute/contract-call", bodyBytes, idemKey, deadline)
+			resp, err := postIdempotentJSON(client, config.BaseURL(host)+"/api/execute/contract-call", bodyBytes, idemKey, deadline)
 			if err != nil {
 				return err
 			}
@@ -141,7 +142,7 @@ func NewContractCallCmd(f *cmdutil.Factory) *cobra.Command {
 				return pollExecStatus(f, client, host, writeResp.ExecutionID, timeout, p)
 
 			default:
-				return khapi.NewAPIError(resp)
+				return keeperhub.NewAPIError(resp)
 			}
 		},
 	}

@@ -12,17 +12,17 @@ import (
 	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 )
 
 func newStatusFactory(ios *iostreams.IOStreams, srv *httptest.Server) *cmdutil.Factory {
-	client := khapi.NewClient(khapi.ClientOptions{
+	client, clientErr := keeperhub.NewClient(keeperhub.ClientOptions{
 		Host: srv.URL,
 	})
 	return &cmdutil.Factory{
 		IOStreams: ios,
-		HTTPClient: func() (*khapi.Client, error) {
-			return client, nil
+		HTTPClient: func() (*keeperhub.Client, error) {
+			return client, clientErr
 		},
 		Config: func() (config.Config, error) {
 			return config.Config{DefaultHost: srv.URL}, nil

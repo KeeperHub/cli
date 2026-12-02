@@ -6,9 +6,10 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -47,7 +48,7 @@ func NewGetCmd(f *cmdutil.Factory) *cobra.Command {
 
 			webMode, _ := cmd.Flags().GetBool("web")
 			if webMode {
-				webURL := khapi.BuildBaseURL(host) + "/workflows/" + workflowID
+				webURL := config.BaseURL(host) + "/workflows/" + workflowID
 				fmt.Fprintln(f.IOStreams.Out, webURL)
 				return cmdutil.OpenBrowser(webURL)
 			}
@@ -57,7 +58,7 @@ func NewGetCmd(f *cmdutil.Factory) *cobra.Command {
 				return fmt.Errorf("creating HTTP client: %w", err)
 			}
 
-			url := khapi.BuildBaseURL(host) + "/api/workflows/" + workflowID
+			url := config.BaseURL(host) + "/api/workflows/" + workflowID
 
 			req, err := client.NewRequest(http.MethodGet, url, nil)
 			if err != nil {
@@ -77,7 +78,7 @@ func NewGetCmd(f *cmdutil.Factory) *cobra.Command {
 				return cmdutil.RateLimitError{Err: errors.New("rate limit exceeded")}
 			}
 			if resp.StatusCode != http.StatusOK {
-				return khapi.NewAPIError(resp)
+				return keeperhub.NewAPIError(resp)
 			}
 
 			var detail WorkflowDetail

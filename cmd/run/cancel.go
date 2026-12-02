@@ -9,9 +9,9 @@ import (
 	"strings"
 
 	"github.com/jedib0t/go-pretty/v6/table"
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
-	"github.com/keeperhub/cli/pkg/khapi"
 	"github.com/spf13/cobra"
 )
 
@@ -58,7 +58,7 @@ func NewCancelCmd(f *cmdutil.Factory) *cobra.Command {
 				}
 			}
 
-			url := khapi.BuildBaseURL(host) + "/api/executions/" + runID + "/cancel"
+			url := config.BaseURL(host) + "/api/executions/" + runID + "/cancel"
 			req, err := httpClient.NewRequest(http.MethodPost, url, nil)
 			if err != nil {
 				return fmt.Errorf("creating request: %w", err)

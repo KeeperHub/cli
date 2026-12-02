@@ -7,9 +7,10 @@ import (
 	"os"
 	"testing"
 
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -25,12 +26,13 @@ func TestHTTPClientRetry(t *testing.T) {
 	host := testHost()
 	ios := iostreams.System()
 
-	client := cmdutil.NewAPIClient(khapi.ClientOptions{
+	client, err := cmdutil.NewAPIClient(keeperhub.ClientOptions{
 		Host:  host,
 		Token: apiKey,
 	}, "integration-test", ios.ErrOut)
+	require.NoError(t, err)
 
-	url := khapi.BuildBaseURL(host) + "/api/mcp/schemas"
+	url := config.BaseURL(host) + "/api/mcp/schemas"
 	req, err := client.NewRequest(http.MethodGet, url, nil)
 	require.NoError(t, err, "NewRequest should not error")
 
@@ -53,12 +55,13 @@ func TestHTTPClientVersionHeader(t *testing.T) {
 	ios := iostreams.System()
 	const testVersion = "test-1.2.3"
 
-	client := cmdutil.NewAPIClient(khapi.ClientOptions{
+	client, err := cmdutil.NewAPIClient(keeperhub.ClientOptions{
 		Host:  host,
 		Token: apiKey,
 	}, testVersion, ios.ErrOut)
+	require.NoError(t, err)
 
-	url := khapi.BuildBaseURL(host) + "/api/mcp/schemas"
+	url := config.BaseURL(host) + "/api/mcp/schemas"
 	req, err := client.NewRequest(http.MethodGet, url, nil)
 	require.NoError(t, err)
 

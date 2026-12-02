@@ -3,7 +3,7 @@ package cmdutil
 import (
 	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/pkg/iostreams"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 )
 
 // Factory is the dependency injection container passed to every command.
@@ -18,7 +18,7 @@ type Factory struct {
 
 	// HTTPClient returns a configured KeeperHub HTTP client for API requests.
 	// The client automatically injects version headers and per-host credentials.
-	HTTPClient func() (*khapi.Client, error)
+	HTTPClient func() (*keeperhub.Client, error)
 
 	// BaseURL returns the resolved base URL for API requests, accounting for
 	// --host flag, KH_HOST env, and config defaults. Use this instead of

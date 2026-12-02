@@ -7,9 +7,10 @@ import (
 	"net/http"
 
 	"github.com/jedib0t/go-pretty/v6/table"
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -67,7 +68,7 @@ func NewGoLiveCmd(f *cmdutil.Factory) *cobra.Command {
 				return err
 			}
 
-			url := khapi.BuildBaseURL(host) + "/api/workflows/" + workflowID + "/go-live"
+			url := config.BaseURL(host) + "/api/workflows/" + workflowID + "/go-live"
 			req, err := client.NewRequest(http.MethodPut, url, bytes.NewReader(bodyBytes))
 			if err != nil {
 				return err
@@ -84,7 +85,7 @@ func NewGoLiveCmd(f *cmdutil.Factory) *cobra.Command {
 				return fmt.Errorf("HTTP 401: unauthorized, this command requires interactive login, run 'kh auth login' first")
 			}
 			if resp.StatusCode != http.StatusOK {
-				return khapi.NewAPIError(resp)
+				return keeperhub.NewAPIError(resp)
 			}
 
 			var result map[string]interface{}

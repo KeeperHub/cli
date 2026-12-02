@@ -8,9 +8,10 @@ import (
 	"time"
 
 	"github.com/jedib0t/go-pretty/v6/table"
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -73,7 +74,7 @@ See also: kh r st, kh r l`,
 			}
 			host := cmdutil.ResolveHost(cmd, cfg)
 
-			execURL := khapi.BuildBaseURL(host) + "/api/workflow/" + workflowID + "/execute"
+			execURL := config.BaseURL(host) + "/api/workflow/" + workflowID + "/execute"
 			req, err := client.NewRequest(http.MethodPost, execURL, bytes.NewBufferString("{}"))
 			if err != nil {
 				return err
@@ -87,7 +88,7 @@ See also: kh r st, kh r l`,
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusAccepted {
-				return khapi.NewAPIError(resp)
+				return keeperhub.NewAPIError(resp)
 			}
 
 			var execResp executeResponse
@@ -115,7 +116,7 @@ See also: kh r st, kh r l`,
 	return cmd
 }
 
-func runWaitLoop(f *cmdutil.Factory, client *khapi.Client, host, executionID string, timeout time.Duration, p *output.Printer) error {
+func runWaitLoop(f *cmdutil.Factory, client *keeperhub.Client, host, executionID string, timeout time.Duration, p *output.Printer) error {
 	deadline := time.Now().Add(timeout)
 	pollInterval := 2 * time.Second
 
@@ -180,8 +181,8 @@ func runWaitLoop(f *cmdutil.Factory, client *khapi.Client, host, executionID str
 	return nil
 }
 
-func fetchStatus(client *khapi.Client, host, executionID string) (*statusResponse, error) {
-	statusURL := khapi.BuildBaseURL(host) + "/api/workflows/executions/" + executionID + "/status"
+func fetchStatus(client *keeperhub.Client, host, executionID string) (*statusResponse, error) {
+	statusURL := config.BaseURL(host) + "/api/workflows/executions/" + executionID + "/status"
 	req, err := client.NewRequest(http.MethodGet, statusURL, nil)
 	if err != nil {
 		return nil, err
@@ -194,7 +195,7 @@ func fetchStatus(client *khapi.Client, host, executionID string) (*statusRespons
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, khapi.NewAPIError(resp)
+		return nil, keeperhub.NewAPIError(resp)
 	}
 
 	var sr statusResponse

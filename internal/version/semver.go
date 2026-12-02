@@ -13,6 +13,9 @@ import (
 // lib/cli-version.ts). Shared so every call site checks the same header.
 const MinimumHeader = "KH-Minimum-CLI-Version"
 
+// CLIHeader is the request header that carries the CLI version.
+const CLIHeader = "KH-CLI-Version"
+
 // SemverLessThan returns true if current is strictly less than minimum.
 // Returns false if current is "dev" or unparseable, so dev builds never warn.
 func SemverLessThan(current, minimum string) bool {

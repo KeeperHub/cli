@@ -16,7 +16,7 @@ import (
 	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -40,11 +40,11 @@ func makeSchemasServer(t *testing.T, actions map[string]serve.ActionSchema) *htt
 
 // newServeFactory creates a Factory pointing at the given test server.
 func newServeFactory(server *httptest.Server, ios *iostreams.IOStreams) *cmdutil.Factory {
-	client := khapi.NewClient(khapi.ClientOptions{Host: server.URL})
+	client, clientErr := keeperhub.NewClient(keeperhub.ClientOptions{Host: server.URL})
 	return &cmdutil.Factory{
 		AppVersion: "1.0.0",
 		IOStreams:  ios,
-		HTTPClient: func() (*khapi.Client, error) { return client, nil },
+		HTTPClient: func() (*keeperhub.Client, error) { return client, clientErr },
 		Config:     func() (config.Config, error) { return config.Config{DefaultHost: server.URL}, nil },
 		BaseURL:    func() string { return server.URL },
 	}
@@ -330,14 +330,14 @@ func TestMakeToolHandler_ToolArgWinsOverOrgFlag(t *testing.T) {
 	defer actionServer.Close()
 
 	ios, _, _, _ := iostreams.Test()
-	client := khapi.NewClient(khapi.ClientOptions{
+	client, clientErr := keeperhub.NewClient(keeperhub.ClientOptions{
 		Host:        actionServer.URL,
 		OrgOverride: "flag-org",
 	})
 	f := &cmdutil.Factory{
 		AppVersion: "1.0.0",
 		IOStreams:  ios,
-		HTTPClient: func() (*khapi.Client, error) { return client, nil },
+		HTTPClient: func() (*keeperhub.Client, error) { return client, clientErr },
 		Config:     func() (config.Config, error) { return config.Config{DefaultHost: actionServer.URL}, nil },
 		BaseURL:    func() string { return actionServer.URL },
 	}

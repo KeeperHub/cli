@@ -7,9 +7,10 @@ import (
 	"strconv"
 
 	"github.com/jedib0t/go-pretty/v6/table"
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -60,7 +61,7 @@ func NewTokensCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 
 			host := cmdutil.ResolveHost(cmd, cfg)
-			apiURL := khapi.BuildBaseURL(host) + "/api/user/wallet/tokens?limit=" + strconv.Itoa(limit)
+			apiURL := config.BaseURL(host) + "/api/user/wallet/tokens?limit=" + strconv.Itoa(limit)
 			if chain != "" {
 				apiURL += "&chain=" + chain
 			}
@@ -77,7 +78,7 @@ func NewTokensCmd(f *cmdutil.Factory) *cobra.Command {
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusOK {
-				return khapi.NewAPIError(resp)
+				return keeperhub.NewAPIError(resp)
 			}
 
 			var tokensResp TokensResponse

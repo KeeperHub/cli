@@ -13,13 +13,14 @@ import (
 	"time"
 
 	"github.com/keeperhub/cli/internal/config"
+	"github.com/keeperhub/cli/internal/version"
 	"github.com/keeperhub/cli/pkg/iostreams"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"golang.org/x/term"
 )
 
 // deviceClient sends device-flow requests; credentials never follow a redirect to another origin.
-var deviceClient = &http.Client{CheckRedirect: khapi.CheckRedirect}
+var deviceClient = &http.Client{CheckRedirect: keeperhub.RedirectPolicy(version.CLIHeader)}
 
 type deviceCodeResponse struct {
 	DeviceCode              string `json:"device_code"`
@@ -49,7 +50,7 @@ func DeviceLogin(host string, ios *iostreams.IOStreams) (string, error) {
 		}
 	}
 
-	baseURL := khapi.BuildBaseURL(host)
+	baseURL := config.BaseURL(host)
 	codeResp, err := requestDeviceCode(ctx, baseURL, hostHeaders)
 	if err != nil {
 		return "", err

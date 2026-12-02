@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
-	"github.com/keeperhub/cli/pkg/khapi"
 	"github.com/spf13/cobra"
 )
 
@@ -91,7 +91,7 @@ See also: kh r l, kh r cancel, kh wf run`,
 			p := output.NewPrinter(f.IOStreams, cmd)
 
 			fetchStatus := func() (*RunStatusResponse, error) {
-				url := khapi.BuildBaseURL(host) + "/api/workflows/executions/" + runID + "/status"
+				url := config.BaseURL(host) + "/api/workflows/executions/" + runID + "/status"
 				req, reqErr := httpClient.NewRequest(http.MethodGet, url, nil)
 				if reqErr != nil {
 					return nil, fmt.Errorf("creating request: %w", reqErr)

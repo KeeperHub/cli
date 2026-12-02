@@ -7,7 +7,7 @@ import (
 	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -18,8 +18,8 @@ func newAgenticFactory(ios *iostreams.IOStreams) *cmdutil.Factory {
 	return &cmdutil.Factory{
 		AppVersion: "1.0.0",
 		IOStreams:  ios,
-		HTTPClient: func() (*khapi.Client, error) {
-			return khapi.NewClient(khapi.ClientOptions{Host: "https://app.keeperhub.com"}), nil
+		HTTPClient: func() (*keeperhub.Client, error) {
+			return keeperhub.NewClient(keeperhub.ClientOptions{Host: "https://app.keeperhub.com"})
 		},
 		Config: func() (config.Config, error) {
 			return config.Config{DefaultHost: "app.keeperhub.com"}, nil

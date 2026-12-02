@@ -5,11 +5,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/keeperhub/cli/internal/version"
 	"github.com/keeperhub/cli/pkg/cmdutil"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -17,7 +18,7 @@ import (
 // apiClientRoundTrip sends one GET through NewAPIClient against a server that
 // advertises minimum (empty omits the header) and returns the request headers
 // the server saw.
-func apiClientRoundTrip(t *testing.T, opts khapi.ClientOptions, appVersion, minimum string, errOut io.Writer) http.Header {
+func apiClientRoundTrip(t *testing.T, opts keeperhub.ClientOptions, appVersion, minimum string, errOut io.Writer) http.Header {
 	t.Helper()
 	var got http.Header
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -30,7 +31,8 @@ func apiClientRoundTrip(t *testing.T, opts khapi.ClientOptions, appVersion, mini
 	defer srv.Close()
 
 	opts.Host = srv.URL
-	client := cmdutil.NewAPIClient(opts, appVersion, errOut)
+	client, err := cmdutil.NewAPIClient(opts, appVersion, errOut)
+	require.NoError(t, err)
 	req, err := client.NewRequest(http.MethodGet, srv.URL+"/test", nil)
 	require.NoError(t, err)
 	resp, err := client.Do(req)
@@ -40,14 +42,15 @@ func apiClientRoundTrip(t *testing.T, opts khapi.ClientOptions, appVersion, mini
 	return got
 }
 
-func TestNewAPIClient_SendsVersionHeader(t *testing.T) {
-	got := apiClientRoundTrip(t, khapi.ClientOptions{}, "1.2.3", "", nil)
+func TestNewAPIClient_SendsVersionHeaderAndUserAgent(t *testing.T) {
+	got := apiClientRoundTrip(t, keeperhub.ClientOptions{}, "1.2.3", "", nil)
 
 	assert.Equal(t, "1.2.3", got.Get("KH-CLI-Version"))
+	assert.Equal(t, "kh/1.2.3", got.Get("User-Agent"))
 }
 
 func TestNewAPIClient_HostHeadersOverrideVersionHeader(t *testing.T) {
-	got := apiClientRoundTrip(t, khapi.ClientOptions{
+	got := apiClientRoundTrip(t, keeperhub.ClientOptions{
 		Headers: map[string]string{"kh-cli-version": "pinned", "CF-Access-Client-Id": "id"},
 	}, "1.2.3", "", nil)
 
@@ -55,27 +58,62 @@ func TestNewAPIClient_HostHeadersOverrideVersionHeader(t *testing.T) {
 	assert.Equal(t, "id", got.Get("CF-Access-Client-Id"))
 }
 
+func TestNewAPIClient_VersionHeaderCrossesOriginsCredentialsDoNot(t *testing.T) {
+	var got http.Header
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Clone()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer target.Close()
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, strings.Replace(target.URL, "127.0.0.1", "localhost", 1)+"/next", http.StatusFound)
+	}))
+	defer origin.Close()
+
+	client, err := cmdutil.NewAPIClient(keeperhub.ClientOptions{
+		Host:    origin.URL,
+		Token:   "kh_secret",
+		Headers: map[string]string{"CF-Access-Client-Secret": "secret"},
+	}, "1.2.3", nil)
+	require.NoError(t, err)
+	req, err := client.NewRequest(http.MethodGet, origin.URL+"/test", nil)
+	require.NoError(t, err)
+	resp, err := client.Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+
+	assert.Equal(t, "1.2.3", got.Get("KH-CLI-Version"))
+	assert.Empty(t, got.Get("Authorization"))
+	assert.Empty(t, got.Get("CF-Access-Client-Secret"))
+}
+
+func TestNewAPIClient_RejectsInvalidHost(t *testing.T) {
+	_, err := cmdutil.NewAPIClient(keeperhub.ClientOptions{Host: "ftp://example.com"}, "1.2.3", nil)
+
+	require.Error(t, err)
+}
+
 func TestNewAPIClient_WarnsWhenOutdated(t *testing.T) {
 	var errOut bytes.Buffer
-	apiClientRoundTrip(t, khapi.ClientOptions{}, "1.0.0", "2.0.0", &errOut)
+	apiClientRoundTrip(t, keeperhub.ClientOptions{}, "1.0.0", "2.0.0", &errOut)
 
 	assert.Equal(t, "warning: your CLI version (1.0.0) is outdated; minimum required is 2.0.0. Run: kh update\n", errOut.String())
 }
 
 func TestNewAPIClient_SilentWhenCurrent(t *testing.T) {
 	var errOut bytes.Buffer
-	apiClientRoundTrip(t, khapi.ClientOptions{}, "2.0.0", "2.0.0", &errOut)
+	apiClientRoundTrip(t, keeperhub.ClientOptions{}, "2.0.0", "2.0.0", &errOut)
 
 	assert.Empty(t, errOut.String())
 }
 
 func TestNewAPIClient_NoWarningWithoutErrOut(t *testing.T) {
 	assert.NotPanics(t, func() {
-		apiClientRoundTrip(t, khapi.ClientOptions{}, "1.0.0", "2.0.0", nil)
+		apiClientRoundTrip(t, keeperhub.ClientOptions{}, "1.0.0", "2.0.0", nil)
 	})
 }
 
-func TestNewAPIClient_ReportsRateLimitWait(t *testing.T) {
+func TestNewAPIClient_ReportsRetryWait(t *testing.T) {
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
@@ -89,7 +127,8 @@ func TestNewAPIClient_ReportsRateLimitWait(t *testing.T) {
 	defer srv.Close()
 
 	var errOut bytes.Buffer
-	client := cmdutil.NewAPIClient(khapi.ClientOptions{Host: srv.URL}, "1.0.0", &errOut)
+	client, err := cmdutil.NewAPIClient(keeperhub.ClientOptions{Host: srv.URL}, "1.0.0", &errOut)
+	require.NoError(t, err)
 	req, err := client.NewRequest(http.MethodGet, srv.URL+"/test", nil)
 	require.NoError(t, err)
 	resp, err := client.Do(req)
@@ -97,5 +136,5 @@ func TestNewAPIClient_ReportsRateLimitWait(t *testing.T) {
 	defer resp.Body.Close()
 
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
-	assert.Equal(t, "rate limited, retrying in 1s\n", errOut.String())
+	assert.Equal(t, "server asked to wait, retrying in 1s\n", errOut.String())
 }

@@ -7,9 +7,10 @@ import (
 	"strconv"
 
 	"github.com/jedib0t/go-pretty/v6/table"
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
-	"github.com/keeperhub/cli/pkg/khapi"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -50,7 +51,7 @@ func NewListCmd(f *cmdutil.Factory) *cobra.Command {
 				return err
 			}
 
-			url := khapi.BuildBaseURL(cmdutil.ResolveHost(cmd, cfg)) + "/api/tags?limit=" + strconv.Itoa(limit)
+			url := config.BaseURL(cmdutil.ResolveHost(cmd, cfg)) + "/api/tags?limit=" + strconv.Itoa(limit)
 
 			req, err := client.NewRequest(http.MethodGet, url, nil)
 			if err != nil {
@@ -64,7 +65,7 @@ func NewListCmd(f *cmdutil.Factory) *cobra.Command {
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusOK {
-				return khapi.NewAPIError(resp)
+				return keeperhub.NewAPIError(resp)
 			}
 
 			var tags []Tag

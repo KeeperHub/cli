@@ -1,4 +1,4 @@
-package khapi_test
+package auth_test
 
 // Both the doctor auth check and API-key validation resolve their endpoint from
 // CredentialProbePath, so the semantic requirement - that the endpoint actually
@@ -9,7 +9,7 @@ package khapi_test
 import (
 	"testing"
 
-	"github.com/keeperhub/cli/pkg/khapi"
+	"github.com/keeperhub/cli/internal/auth"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -30,7 +30,7 @@ func TestCredentialProbePath_IsNotAnonymousTolerant(t *testing.T) {
 		assert.NotEqual(
 			t,
 			path,
-			khapi.CredentialProbePath,
+			auth.CredentialProbePath,
 			"%s answers 200 to anonymous callers, so probing it cannot detect a bad credential",
 			path,
 		)
@@ -38,5 +38,5 @@ func TestCredentialProbePath_IsNotAnonymousTolerant(t *testing.T) {
 }
 
 func TestCredentialProbePath_IsAnAPIRoute(t *testing.T) {
-	assert.Equal(t, "/api/projects", khapi.CredentialProbePath)
+	assert.Equal(t, "/api/projects", auth.CredentialProbePath)
 }
