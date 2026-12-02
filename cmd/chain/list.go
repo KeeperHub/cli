@@ -82,9 +82,13 @@ func fetchChains(f *cmdutil.Factory, cmd *cobra.Command) ([]rpc.ChainInfo, error
 	}
 
 	host := cmdutil.ResolveHost(cmd, cfg)
-	url := config.BaseURL(host) + "/api/chains"
+	apiBase, err := config.BaseURL(host)
+	if err != nil {
+		return nil, err
+	}
+	url := apiBase + "/api/chains"
 
-	req, err := client.NewRequest(http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(cmd.Context(), http.MethodGet, url, nil)
 	if err != nil {
 		return nil, fmt.Errorf("building request: %w", err)
 	}

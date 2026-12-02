@@ -17,7 +17,7 @@ import (
 )
 
 func newReadFactory(rpcServer *httptest.Server, chainsServer *httptest.Server, ios *iostreams.IOStreams) *cmdutil.Factory {
-	client, clientErr := keeperhub.NewClient(keeperhub.ClientOptions{Host: "test"})
+	client, clientErr := cmdutil.NewAPIClient(keeperhub.ClientOptions{Host: "test"}, "1.0.0", nil)
 	baseURL := ""
 	if chainsServer != nil {
 		baseURL = chainsServer.URL
@@ -25,7 +25,7 @@ func newReadFactory(rpcServer *httptest.Server, chainsServer *httptest.Server, i
 	return &cmdutil.Factory{
 		AppVersion: "1.0.0",
 		IOStreams:  ios,
-		HTTPClient: func() (*keeperhub.Client, error) { return client, clientErr },
+		HTTPClient: func() (*cmdutil.APIClient, error) { return client, clientErr },
 		Config: func() (config.Config, error) {
 			return config.Config{
 				RPC: map[string]string{
@@ -33,7 +33,7 @@ func newReadFactory(rpcServer *httptest.Server, chainsServer *httptest.Server, i
 				},
 			}, nil
 		},
-		BaseURL: func() string { return baseURL },
+		BaseURL: func() (string, error) { return baseURL, nil },
 	}
 }
 
@@ -241,11 +241,11 @@ func TestReadCmd_RpcUrlFlag(t *testing.T) {
 	f := &cmdutil.Factory{
 		AppVersion: "1.0.0",
 		IOStreams:  ios,
-		HTTPClient: func() (*keeperhub.Client, error) {
-			return keeperhub.NewClient(keeperhub.ClientOptions{Host: "test"})
+		HTTPClient: func() (*cmdutil.APIClient, error) {
+			return cmdutil.NewAPIClient(keeperhub.ClientOptions{Host: "test"}, "1.0.0", nil)
 		},
 		Config:  func() (config.Config, error) { return config.Config{}, nil },
-		BaseURL: func() string { return "" },
+		BaseURL: func() (string, error) { return "", nil },
 	}
 
 	cmd := read.NewReadCmd(f)

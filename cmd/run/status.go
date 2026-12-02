@@ -85,14 +85,17 @@ See also: kh r l, kh r cancel, kh wf run`,
 				return fmt.Errorf("reading config: %w", err)
 			}
 
-			host := cmdutil.ResolveHost(cmd, cfg)
+			apiBase, err := config.BaseURL(cmdutil.ResolveHost(cmd, cfg))
+			if err != nil {
+				return err
+			}
 
 			watch, _ := cmd.Flags().GetBool("watch")
 			p := output.NewPrinter(f.IOStreams, cmd)
 
 			fetchStatus := func() (*RunStatusResponse, error) {
-				url := config.BaseURL(host) + "/api/workflows/executions/" + runID + "/status"
-				req, reqErr := httpClient.NewRequest(http.MethodGet, url, nil)
+				url := apiBase + "/api/workflows/executions/" + runID + "/status"
+				req, reqErr := http.NewRequestWithContext(cmd.Context(), http.MethodGet, url, nil)
 				if reqErr != nil {
 					return nil, fmt.Errorf("creating request: %w", reqErr)
 				}

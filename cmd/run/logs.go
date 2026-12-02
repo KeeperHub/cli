@@ -91,8 +91,12 @@ func NewLogsCmd(f *cmdutil.Factory) *cobra.Command {
 
 			host := cmdutil.ResolveHost(cmd, cfg)
 
-			url := config.BaseURL(host) + "/api/workflows/executions/" + runID + "/logs"
-			req, err := httpClient.NewRequest(http.MethodGet, url, nil)
+			apiBase, err := config.BaseURL(host)
+			if err != nil {
+				return err
+			}
+			url := apiBase + "/api/workflows/executions/" + runID + "/logs"
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodGet, url, nil)
 			if err != nil {
 				return fmt.Errorf("creating request: %w", err)
 			}

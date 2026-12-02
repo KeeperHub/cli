@@ -52,9 +52,13 @@ sign that your key is broken. See 'kh auth-scope'.`,
 				return fmt.Errorf("reading config: %w", err)
 			}
 
-			url := config.BaseURL(cmdutil.ResolveHost(cmd, cfg)) + "/api/organizations"
+			apiBase, err := config.BaseURL(cmdutil.ResolveHost(cmd, cfg))
+			if err != nil {
+				return err
+			}
+			url := apiBase + "/api/organizations"
 
-			req, err := client.NewRequest(http.MethodGet, url, nil)
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodGet, url, nil)
 			if err != nil {
 				return fmt.Errorf("building request: %w", err)
 			}

@@ -166,8 +166,12 @@ surfaces at execution time.`,
 				return err
 			}
 
-			url := config.BaseURL(host) + "/api/workflows/create"
-			req, err := client.NewRequest(http.MethodPost, url, bytes.NewReader(bodyBytes))
+			apiBase, err := config.BaseURL(host)
+			if err != nil {
+				return err
+			}
+			url := apiBase + "/api/workflows/create"
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodPost, url, bytes.NewReader(bodyBytes))
 			if err != nil {
 				return err
 			}

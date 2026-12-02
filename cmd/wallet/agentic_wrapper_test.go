@@ -18,8 +18,8 @@ func newAgenticFactory(ios *iostreams.IOStreams) *cmdutil.Factory {
 	return &cmdutil.Factory{
 		AppVersion: "1.0.0",
 		IOStreams:  ios,
-		HTTPClient: func() (*keeperhub.Client, error) {
-			return keeperhub.NewClient(keeperhub.ClientOptions{Host: "https://app.keeperhub.com"})
+		HTTPClient: func() (*cmdutil.APIClient, error) {
+			return cmdutil.NewAPIClient(keeperhub.ClientOptions{Host: "https://app.keeperhub.com"}, "1.0.0", nil)
 		},
 		Config: func() (config.Config, error) {
 			return config.Config{DefaultHost: "app.keeperhub.com"}, nil

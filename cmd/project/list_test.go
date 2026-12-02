@@ -1,6 +1,7 @@
 package project_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -17,11 +18,11 @@ import (
 )
 
 func newProjectFactory(server *httptest.Server, ios *iostreams.IOStreams) *cmdutil.Factory {
-	client, clientErr := keeperhub.NewClient(keeperhub.ClientOptions{Host: server.URL})
+	client, clientErr := cmdutil.NewAPIClient(keeperhub.ClientOptions{Host: server.URL}, "1.0.0", nil)
 	return &cmdutil.Factory{
 		AppVersion: "1.0.0",
 		IOStreams:  ios,
-		HTTPClient: func() (*keeperhub.Client, error) { return client, clientErr },
+		HTTPClient: func() (*cmdutil.APIClient, error) { return client, clientErr },
 		Config:     func() (config.Config, error) { return config.Config{DefaultHost: server.URL}, nil },
 	}
 }
@@ -140,4 +141,23 @@ func TestListCmd_PersistentServerErrorShowsAPIError(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Equal(t, "HTTP 503: maintenance (request_id: req_9)", err.Error())
+}
+
+func TestListCmd_CancelledContextSendsNothing(t *testing.T) {
+	called := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		called = true
+	}))
+	defer server.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	ios, _, _, _ := iostreams.Test()
+	cmd := project.NewProjectCmd(newProjectFactory(server, ios))
+	cmd.SetContext(ctx)
+	cmd.SetArgs([]string{"list"})
+	err := cmd.Execute()
+
+	require.ErrorIs(t, err, context.Canceled)
+	assert.False(t, called, "a cancelled command must not reach the server")
 }

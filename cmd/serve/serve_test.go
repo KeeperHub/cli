@@ -40,13 +40,13 @@ func makeSchemasServer(t *testing.T, actions map[string]serve.ActionSchema) *htt
 
 // newServeFactory creates a Factory pointing at the given test server.
 func newServeFactory(server *httptest.Server, ios *iostreams.IOStreams) *cmdutil.Factory {
-	client, clientErr := keeperhub.NewClient(keeperhub.ClientOptions{Host: server.URL})
+	client, clientErr := cmdutil.NewAPIClient(keeperhub.ClientOptions{Host: server.URL}, "1.0.0", nil)
 	return &cmdutil.Factory{
 		AppVersion: "1.0.0",
 		IOStreams:  ios,
-		HTTPClient: func() (*keeperhub.Client, error) { return client, clientErr },
+		HTTPClient: func() (*cmdutil.APIClient, error) { return client, clientErr },
 		Config:     func() (config.Config, error) { return config.Config{DefaultHost: server.URL}, nil },
-		BaseURL:    func() string { return server.URL },
+		BaseURL:    func() (string, error) { return server.URL, nil },
 	}
 }
 
@@ -102,7 +102,7 @@ func TestRegisterTools_FromSchema(t *testing.T) {
 	f := newServeFactory(server, ios)
 
 	mcpServer := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "1.0.0"}, nil)
-	err := serve.RegisterTools(mcpServer, f)
+	err := serve.RegisterTools(context.Background(), mcpServer, f)
 	require.NoError(t, err)
 
 	// Connect client via in-memory transport to list tools.
@@ -145,7 +145,7 @@ func TestRegisterTools_SchemaUnreachable(t *testing.T) {
 	f := newServeFactory(errServer, ios)
 
 	mcpServer := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "1.0.0"}, nil)
-	err := serve.RegisterTools(mcpServer, f)
+	err := serve.RegisterTools(context.Background(), mcpServer, f)
 	require.NoError(t, err, "registerTools must return nil when schemas are unreachable")
 
 	// Connect and list tools -- should be empty.
@@ -330,16 +330,16 @@ func TestMakeToolHandler_ToolArgWinsOverOrgFlag(t *testing.T) {
 	defer actionServer.Close()
 
 	ios, _, _, _ := iostreams.Test()
-	client, clientErr := keeperhub.NewClient(keeperhub.ClientOptions{
+	client, clientErr := cmdutil.NewAPIClient(keeperhub.ClientOptions{
 		Host:        actionServer.URL,
 		OrgOverride: "flag-org",
-	})
+	}, "1.0.0", nil)
 	f := &cmdutil.Factory{
 		AppVersion: "1.0.0",
 		IOStreams:  ios,
-		HTTPClient: func() (*keeperhub.Client, error) { return client, clientErr },
+		HTTPClient: func() (*cmdutil.APIClient, error) { return client, clientErr },
 		Config:     func() (config.Config, error) { return config.Config{DefaultHost: actionServer.URL}, nil },
-		BaseURL:    func() string { return actionServer.URL },
+		BaseURL:    func() (string, error) { return actionServer.URL, nil },
 	}
 
 	handler := serve.MakeToolHandler(f, "web3/transfer")
@@ -440,7 +440,7 @@ func assertToolCount(t *testing.T, actions map[string]serve.ActionSchema, n int)
 	f := newServeFactory(server, ios)
 
 	mcpServer := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "1.0.0"}, nil)
-	err := serve.RegisterTools(mcpServer, f)
+	err := serve.RegisterTools(context.Background(), mcpServer, f)
 	require.NoError(t, err)
 
 	ct, st := mcp.NewInMemoryTransports()

@@ -49,7 +49,11 @@ func NewDeployCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 
 			host := cmdutil.ResolveHost(cmd, cfg)
-			url := config.BaseURL(host) + "/api/workflows/" + templateID + "/duplicate"
+			apiBase, err := config.BaseURL(host)
+			if err != nil {
+				return err
+			}
+			url := apiBase + "/api/workflows/" + templateID + "/duplicate"
 
 			var bodyData map[string]interface{}
 			if name != "" {
@@ -63,7 +67,7 @@ func NewDeployCmd(f *cmdutil.Factory) *cobra.Command {
 				return fmt.Errorf("encoding request body: %w", err)
 			}
 
-			req, err := client.NewRequest(http.MethodPost, url, bytes.NewReader(bodyBytes))
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodPost, url, bytes.NewReader(bodyBytes))
 			if err != nil {
 				return fmt.Errorf("building request: %w", err)
 			}

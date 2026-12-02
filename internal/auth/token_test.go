@@ -12,6 +12,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/keeperhub/cli/internal/config"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -95,4 +97,28 @@ func TestFetchTokenInfo_CredentialsDoNotFollowCrossOriginRedirect(t *testing.T) 
 
 	assert.Empty(t, gotAuth, "the API key must not reach another origin")
 	assert.Empty(t, gotCF, "access proxy credentials must not reach another origin")
+}
+
+func TestFetchTokenInfo_RefusesInvalidHost(t *testing.T) {
+	_, err := FetchTokenInfo("ftp://example.com", "kh_valid")
+
+	require.ErrorIs(t, err, keeperhub.ErrInvalidHost)
+}
+
+func TestFetchTokenInfo_RefusesReservedHostsYMLHeader(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	called := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		called = true
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+	require.NoError(t, config.WriteHosts(config.HostsConfig{
+		Hosts: map[string]config.HostConfig{srv.URL: {Headers: map[string]string{"User-Agent": "custom"}}},
+	}))
+
+	_, err := FetchTokenInfo(srv.URL, "kh_valid")
+
+	require.ErrorContains(t, err, "hosts.yml sets the User-Agent header")
+	assert.False(t, called, "nothing is sent when hosts.yml is refused")
 }

@@ -20,27 +20,12 @@ func main() {
 	// rootCmd is created first so the HTTPClient closure can read --host after flag parsing.
 	var rootCmd *cobra.Command
 
-	// resolveActiveHost returns the effective host using the priority chain:
-	// --host flag > KH_HOST env > hosts.yml default > config.yml > built-in default.
+	// resolveActiveHost returns the host through the same chain commands use
+	// for their URLs, so the client and the requests cannot disagree.
 	resolveActiveHost := func() string {
-		var flagHost string
-		if rootCmd != nil {
-			if f := rootCmd.PersistentFlags().Lookup("host"); f != nil {
-				flagHost = f.Value.String()
-			}
-		}
-		envHost := os.Getenv("KH_HOST")
-		hosts, err := config.ReadHosts()
-		if err != nil {
-			if flagHost != "" {
-				return flagHost
-			}
-			if envHost != "" {
-				return envHost
-			}
-			return "app.keeperhub.com"
-		}
-		return hosts.ActiveHost(flagHost, envHost)
+		// A config.yml that cannot be read leaves only its default_host out.
+		cfg, _ := config.ReadConfig()
+		return cmdutil.ResolveHost(rootCmd, cfg)
 	}
 
 	// resolveOrgFlag returns the --org flag value if set, or empty string.
@@ -60,19 +45,11 @@ func main() {
 		Config: func() (config.Config, error) {
 			return config.ReadConfig()
 		},
-		BaseURL: func() string {
+		BaseURL: func() (string, error) {
 			return config.BaseURL(resolveActiveHost())
 		},
-		HTTPClient: func() (*keeperhub.Client, error) {
+		HTTPClient: func() (*cmdutil.APIClient, error) {
 			activeHost := resolveActiveHost()
-
-			hosts, err := config.ReadHosts()
-			if err != nil {
-				// If hosts.yml is unreadable, fall back to an unauthenticated
-				// client so public endpoints (chains, protocols, templates) work
-				// on a fresh install without login.
-				hosts = config.HostsConfig{}
-			}
 
 			// Resolve token using the auth chain: KH_API_KEY > keyring > hosts.yml.
 			// If resolution fails (e.g. keyring unavailable on fresh install),
@@ -83,12 +60,17 @@ func main() {
 				resolved = auth.ResolvedToken{Token: "", Host: activeHost}
 			}
 
-			entry, _ := hosts.HostEntry(activeHost)
+			// An unreadable hosts.yml yields no headers, so public endpoints
+			// (chains, protocols, templates) work on a fresh install without login.
+			hostHeaders, err := config.HostHeaders(activeHost)
+			if err != nil {
+				return nil, err
+			}
 
 			return cmdutil.NewAPIClient(keeperhub.ClientOptions{
 				Host:        activeHost,
 				Token:       resolved.Token,
-				Headers:     keeperhub.MergeCloudflareAccessEnv(os.Getenv, entry.Headers),
+				Headers:     keeperhub.MergeCloudflareAccessEnv(os.Getenv, hostHeaders),
 				OrgOverride: resolveOrgFlag(),
 			}, version.Version, ios.ErrOut)
 		},

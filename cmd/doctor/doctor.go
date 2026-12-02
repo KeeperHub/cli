@@ -29,7 +29,14 @@ type CheckResult struct {
 	Details string `json:"details,omitempty"`
 }
 
-type checkFunc func(ctx context.Context, f *cmdutil.Factory) CheckResult
+type checkFunc func(ctx context.Context, f *cmdutil.Factory, t target) CheckResult
+
+// target is the host every check talks to, resolved once per run.
+type target struct {
+	host    string
+	baseURL string
+	err     error
+}
 
 type namedCheck struct {
 	name string
@@ -74,6 +81,17 @@ See also: kh auth status, kh version`,
 func runDoctor(cmd *cobra.Command, f *cmdutil.Factory) error {
 	jsonMode, _ := cmd.Flags().GetBool("json")
 
+	// A host or hosts.yml entry the client refuses would fail every check the
+	// same way, so it is reported once, with the error the API client gives.
+	t := resolveTarget(cmd, f)
+	if t.err != nil {
+		if errors.Is(t.err, keeperhub.ErrInvalidHost) {
+			return t.err
+		}
+	} else if _, err := config.HostHeaders(t.host); err != nil {
+		return err
+	}
+
 	checks := []namedCheck{
 		{name: "Auth", fn: checkAuth},
 		{name: "API", fn: checkAPI},
@@ -98,7 +116,7 @@ func runDoctor(cmd *cobra.Command, f *cmdutil.Factory) error {
 			checkCtx, checkCancel := context.WithTimeout(ctx, 5*time.Second)
 			defer checkCancel()
 
-			result := nc.fn(checkCtx, f)
+			result := nc.fn(checkCtx, f, t)
 			result.Name = nc.name
 
 			mu.Lock()
@@ -136,15 +154,19 @@ func getHTTPClient(_ *cmdutil.Factory) (*http.Client, error) {
 	return &http.Client{CheckRedirect: keeperhub.RedirectPolicy(version.CLIHeader)}, nil
 }
 
-// getHost returns the configured host, falling back to the default.
-// NOTE: cmd is not available in check functions, so we pass nil to ResolveHost.
-// The --host flag is still respected via the KH_HOST env var and config fallback.
-func getHost(f *cmdutil.Factory) (string, error) {
+// resolveTarget resolves the host through the same chain as every other
+// command, including the root --host flag, and its base URL.
+func resolveTarget(cmd *cobra.Command, f *cmdutil.Factory) target {
 	cfg, err := f.Config()
 	if err != nil {
-		return "", err
+		return target{err: err}
 	}
-	return cmdutil.ResolveHost(nil, cfg), nil
+	host := cmdutil.ResolveHost(cmd, cfg)
+	baseURL, err := config.BaseURL(host)
+	if err != nil {
+		return target{err: err}
+	}
+	return target{host: host, baseURL: baseURL}
 }
 
 // doGet performs a GET request against url with the given context, returning
@@ -157,7 +179,9 @@ func doGet(ctx context.Context, client *http.Client, host, url string) (*http.Re
 	if err != nil {
 		return nil, err
 	}
-	config.ApplyHostHeaders(req, host)
+	if err := config.ApplyHostHeaders(req, host); err != nil {
+		return nil, err
+	}
 	// Every doctor check runs through here, and none of them used to send a
 	// credential. The auth check only appeared to pass because it probed an
 	// endpoint that answers 200 to anonymous callers; the wallet and spend-cap
@@ -178,8 +202,8 @@ func isContextTimeout(err error) bool {
 }
 
 // checkAuth checks whether a valid auth token is available for the configured host.
-func checkAuth(ctx context.Context, f *cmdutil.Factory) CheckResult {
-	host, err := getHost(f)
+func checkAuth(ctx context.Context, f *cmdutil.Factory, t target) CheckResult {
+	host, baseURL, err := t.host, t.baseURL, t.err
 	if err != nil {
 		return CheckResult{Status: "warn", Message: "could not read config"}
 	}
@@ -193,7 +217,7 @@ func checkAuth(ctx context.Context, f *cmdutil.Factory) CheckResult {
 	// null session for unauthenticated callers instead of 401. Switching on the
 	// status code therefore reported every caller as authenticated, including
 	// callers with no credential stored at all.
-	url := config.BaseURL(host) + internalauth.CredentialProbePath
+	url := baseURL + internalauth.CredentialProbePath
 	resp, err := doGet(ctx, client, host, url)
 	if err != nil {
 		if isContextTimeout(err) {
@@ -215,8 +239,8 @@ func checkAuth(ctx context.Context, f *cmdutil.Factory) CheckResult {
 }
 
 // checkAPI checks whether the KeeperHub API host is reachable, measuring latency.
-func checkAPI(ctx context.Context, f *cmdutil.Factory) CheckResult {
-	host, err := getHost(f)
+func checkAPI(ctx context.Context, f *cmdutil.Factory, t target) CheckResult {
+	host, baseURL, err := t.host, t.baseURL, t.err
 	if err != nil {
 		return CheckResult{Status: "fail", Message: "could not read config"}
 	}
@@ -226,7 +250,7 @@ func checkAPI(ctx context.Context, f *cmdutil.Factory) CheckResult {
 		return CheckResult{Status: "fail", Message: "could not create HTTP client"}
 	}
 
-	url := config.BaseURL(host) + "/api/health"
+	url := baseURL + "/api/health"
 	start := time.Now()
 	resp, err := doGet(ctx, client, host, url)
 	latency := time.Since(start)
@@ -235,7 +259,7 @@ func checkAPI(ctx context.Context, f *cmdutil.Factory) CheckResult {
 		if isContextTimeout(err) {
 			return CheckResult{Status: "fail", Message: "unreachable (timeout after 5s)"}
 		}
-		return CheckResult{Status: "fail", Message: fmt.Sprintf("unreachable (%s)", stripURL(err.Error(), host))}
+		return CheckResult{Status: "fail", Message: fmt.Sprintf("unreachable (%s)", stripURL(err.Error(), baseURL))}
 	}
 	defer resp.Body.Close()
 	_, _ = io.Copy(io.Discard, resp.Body)
@@ -254,8 +278,8 @@ func checkAPI(ctx context.Context, f *cmdutil.Factory) CheckResult {
 // also carries the address, but only alongside a balance sweep of every
 // enabled chain, which is far more work than this question needs and answers
 // 404 rather than a null when no wallet exists.
-func checkWallet(ctx context.Context, f *cmdutil.Factory) CheckResult {
-	host, err := getHost(f)
+func checkWallet(ctx context.Context, f *cmdutil.Factory, t target) CheckResult {
+	host, baseURL, err := t.host, t.baseURL, t.err
 	if err != nil {
 		return CheckResult{Status: "warn", Message: "could not check wallet"}
 	}
@@ -265,7 +289,7 @@ func checkWallet(ctx context.Context, f *cmdutil.Factory) CheckResult {
 		return CheckResult{Status: "warn", Message: "could not check wallet"}
 	}
 
-	url := config.BaseURL(host) + "/api/user"
+	url := baseURL + "/api/user"
 	resp, err := doGet(ctx, client, host, url)
 	if err != nil {
 		if isContextTimeout(err) {
@@ -306,8 +330,8 @@ func checkWallet(ctx context.Context, f *cmdutil.Factory) CheckResult {
 }
 
 // checkSpendCap checks whether a spending cap is configured.
-func checkSpendCap(ctx context.Context, f *cmdutil.Factory) CheckResult {
-	host, err := getHost(f)
+func checkSpendCap(ctx context.Context, f *cmdutil.Factory, t target) CheckResult {
+	host, baseURL, err := t.host, t.baseURL, t.err
 	if err != nil {
 		return CheckResult{Status: "warn", Message: "could not check spend cap"}
 	}
@@ -317,7 +341,7 @@ func checkSpendCap(ctx context.Context, f *cmdutil.Factory) CheckResult {
 		return CheckResult{Status: "warn", Message: "could not check spend cap"}
 	}
 
-	url := config.BaseURL(host) + "/api/billing/subscription"
+	url := baseURL + "/api/billing/subscription"
 	resp, err := doGet(ctx, client, host, url)
 	if err != nil {
 		if isContextTimeout(err) {
@@ -358,8 +382,8 @@ func checkSpendCap(ctx context.Context, f *cmdutil.Factory) CheckResult {
 }
 
 // checkChains checks whether the chain service is reachable.
-func checkChains(ctx context.Context, f *cmdutil.Factory) CheckResult {
-	host, err := getHost(f)
+func checkChains(ctx context.Context, f *cmdutil.Factory, t target) CheckResult {
+	host, baseURL, err := t.host, t.baseURL, t.err
 	if err != nil {
 		return CheckResult{Status: "fail", Message: "could not check chain service"}
 	}
@@ -369,13 +393,13 @@ func checkChains(ctx context.Context, f *cmdutil.Factory) CheckResult {
 		return CheckResult{Status: "fail", Message: "could not check chain service"}
 	}
 
-	url := config.BaseURL(host) + "/api/chains"
+	url := baseURL + "/api/chains"
 	resp, err := doGet(ctx, client, host, url)
 	if err != nil {
 		if isContextTimeout(err) {
 			return CheckResult{Status: "fail", Message: "could not reach chain service (timeout after 5s)"}
 		}
-		return CheckResult{Status: "fail", Message: fmt.Sprintf("could not reach chain service (%s)", stripURL(err.Error(), host))}
+		return CheckResult{Status: "fail", Message: fmt.Sprintf("could not reach chain service (%s)", stripURL(err.Error(), baseURL))}
 	}
 	defer resp.Body.Close()
 
@@ -395,7 +419,7 @@ func checkChains(ctx context.Context, f *cmdutil.Factory) CheckResult {
 // checkCLIVersion reports the current CLI version, and warns if it is older
 // than the floor the server advertises via the KH-Minimum-CLI-Version
 // response header (see version.MinimumHeader).
-func checkCLIVersion(ctx context.Context, f *cmdutil.Factory) CheckResult {
+func checkCLIVersion(ctx context.Context, f *cmdutil.Factory, t target) CheckResult {
 	v := f.AppVersion
 	if v == "" || v == "dev" || strings.HasPrefix(v, "v0.0.0") {
 		return CheckResult{Status: "warn", Message: "development build"}
@@ -403,7 +427,7 @@ func checkCLIVersion(ctx context.Context, f *cmdutil.Factory) CheckResult {
 	current := strings.TrimPrefix(v, "v")
 	localVersion := "v" + current
 
-	host, err := getHost(f)
+	host, baseURL, err := t.host, t.baseURL, t.err
 	if err != nil {
 		return CheckResult{Status: "pass", Message: localVersion}
 	}
@@ -412,7 +436,7 @@ func checkCLIVersion(ctx context.Context, f *cmdutil.Factory) CheckResult {
 		return CheckResult{Status: "pass", Message: localVersion}
 	}
 
-	url := config.BaseURL(host) + "/api/health"
+	url := baseURL + "/api/health"
 	resp, err := doGet(ctx, client, host, url)
 	if err != nil {
 		// No server to compare against -- report the local version rather
@@ -444,8 +468,8 @@ func abbreviateAddr(addr string) string {
 }
 
 // stripURL removes the raw URL from an error message to avoid leaking test server addresses.
-func stripURL(msg, host string) string {
-	return strings.ReplaceAll(msg, config.BaseURL(host), "<host>")
+func stripURL(msg, baseURL string) string {
+	return strings.ReplaceAll(msg, baseURL, "<host>")
 }
 
 // TestableCmd wraps the doctor command with a parent that carries root persistent
@@ -491,7 +515,7 @@ const agenticCreditPath = "/api/agentic-wallet/credit"
 // ~/.keeperhub/wallet.json rather than the user's bearer token. The signature
 // proves possession of that specific wallet, so this can only ever report the
 // wallet held locally. The secret is never printed, logged, or sent.
-func checkAgenticWallet(ctx context.Context, f *cmdutil.Factory) CheckResult {
+func checkAgenticWallet(ctx context.Context, f *cmdutil.Factory, t target) CheckResult {
 	cfg, err := agentic.Load()
 	switch {
 	case errors.Is(err, agentic.ErrNotConfigured):
@@ -506,7 +530,7 @@ func checkAgenticWallet(ctx context.Context, f *cmdutil.Factory) CheckResult {
 		return CheckResult{Status: "warn", Message: "could not read local wallet config"}
 	}
 
-	host, err := getHost(f)
+	host, baseURL, err := t.host, t.baseURL, t.err
 	if err != nil {
 		return CheckResult{Status: "warn", Message: "could not check agentic wallet"}
 	}
@@ -516,12 +540,14 @@ func checkAgenticWallet(ctx context.Context, f *cmdutil.Factory) CheckResult {
 	}
 
 	req, err := http.NewRequestWithContext(
-		ctx, http.MethodGet, config.BaseURL(host)+agenticCreditPath, nil,
+		ctx, http.MethodGet, baseURL+agenticCreditPath, nil,
 	)
 	if err != nil {
 		return CheckResult{Status: "warn", Message: "could not check agentic wallet"}
 	}
-	config.ApplyHostHeaders(req, host)
+	if err := config.ApplyHostHeaders(req, host); err != nil {
+		return CheckResult{Status: "warn", Message: "could not check agentic wallet"}
+	}
 	// A GET signs over an empty body. The platform rejects a timestamp more
 	// than five minutes from its own clock.
 	agentic.SignRequest(req, cfg, "", time.Now())

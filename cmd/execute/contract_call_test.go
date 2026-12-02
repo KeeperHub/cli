@@ -19,12 +19,12 @@ import (
 )
 
 func newContractCallFactory(ios *iostreams.IOStreams, srv *httptest.Server) *cmdutil.Factory {
-	client, clientErr := keeperhub.NewClient(keeperhub.ClientOptions{
+	client, clientErr := cmdutil.NewAPIClient(keeperhub.ClientOptions{
 		Host: srv.URL,
-	})
+	}, "1.0.0", nil)
 	return &cmdutil.Factory{
 		IOStreams: ios,
-		HTTPClient: func() (*keeperhub.Client, error) {
+		HTTPClient: func() (*cmdutil.APIClient, error) {
 			return client, clientErr
 		},
 		Config: func() (config.Config, error) {

@@ -58,12 +58,16 @@ func NewListCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 
 			host := cmdutil.ResolveHost(cmd, cfg)
-			apiURL := config.BaseURL(host) + "/api/integrations"
+			apiBase, err := config.BaseURL(host)
+			if err != nil {
+				return err
+			}
+			apiURL := apiBase + "/api/integrations"
 			if category != "" {
 				apiURL += "?category=" + category
 			}
 
-			req, err := client.NewRequest(http.MethodGet, apiURL, nil)
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodGet, apiURL, nil)
 			if err != nil {
 				return fmt.Errorf("building request: %w", err)
 			}

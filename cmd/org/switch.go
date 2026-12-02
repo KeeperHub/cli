@@ -38,10 +38,13 @@ func NewSwitchCmd(f *cmdutil.Factory) *cobra.Command {
 				return fmt.Errorf("reading config: %w", err)
 			}
 
-			baseURL := config.BaseURL(cmdutil.ResolveHost(cmd, cfg))
+			baseURL, err := config.BaseURL(cmdutil.ResolveHost(cmd, cfg))
+			if err != nil {
+				return err
+			}
 
 			// Step 1: Resolve slug to organization ID.
-			listReq, err := client.NewRequest(http.MethodGet, baseURL+"/api/organizations", nil)
+			listReq, err := http.NewRequestWithContext(cmd.Context(), http.MethodGet, baseURL+"/api/organizations", nil)
 			if err != nil {
 				return fmt.Errorf("building request: %w", err)
 			}
@@ -78,7 +81,7 @@ func NewSwitchCmd(f *cmdutil.Factory) *cobra.Command {
 				return fmt.Errorf("encoding request body: %w", err)
 			}
 
-			setActiveReq, err := client.NewRequest(http.MethodPost, baseURL+"/api/auth/organization/set-active", bytes.NewReader(bodyBytes))
+			setActiveReq, err := http.NewRequestWithContext(cmd.Context(), http.MethodPost, baseURL+"/api/auth/organization/set-active", bytes.NewReader(bodyBytes))
 			if err != nil {
 				return fmt.Errorf("building set-active request: %w", err)
 			}

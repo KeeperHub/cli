@@ -9,37 +9,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func TestActiveHostFallback(t *testing.T) {
-	// Use an empty temp dir so no config.yml exists, ensuring the hardcoded default is used.
-	dir := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", dir)
-
-	h := config.HostsConfig{}
-	got := h.ActiveHost("", "")
-	if got != "app.keeperhub.com" {
-		t.Errorf("ActiveHost fallback: got %q, want %q", got, "app.keeperhub.com")
-	}
-}
-
-func TestActiveHostPriority(t *testing.T) {
-	h := config.HostsConfig{DefaultHost: "default.example.com"}
-
-	// flag > all
-	if got := h.ActiveHost("flag.example.com", "env.example.com"); got != "flag.example.com" {
-		t.Errorf("flag priority: got %q, want %q", got, "flag.example.com")
-	}
-
-	// env > default
-	if got := h.ActiveHost("", "env.example.com"); got != "env.example.com" {
-		t.Errorf("env priority: got %q, want %q", got, "env.example.com")
-	}
-
-	// default > hardcoded
-	if got := h.ActiveHost("", ""); got != "default.example.com" {
-		t.Errorf("default priority: got %q, want %q", got, "default.example.com")
-	}
-}
-
 func TestHostsYAMLRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", dir)
@@ -189,65 +158,6 @@ func TestHostsYAMLCFAccessHeaders(t *testing.T) {
 	}
 	if host.Headers["CF-Access-Client-Id"] != "abc123" {
 		t.Errorf("CF-Access-Client-Id: got %q, want %q", host.Headers["CF-Access-Client-Id"], "abc123")
-	}
-}
-
-// TestActiveHostConfigYMLFallback verifies that when hosts.yml has no default_host,
-// ActiveHost falls back to the default_host in config.yml.
-func TestActiveHostConfigYMLFallback(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", dir)
-
-	// Write config.yml with a custom default_host
-	cfg := config.Config{ConfigVersion: "1", DefaultHost: "staging.example.com"}
-	if err := config.WriteConfig(cfg); err != nil {
-		t.Fatalf("WriteConfig: %v", err)
-	}
-
-	// hosts.yml has no default_host (empty HostsConfig)
-	h := config.HostsConfig{}
-	got := h.ActiveHost("", "")
-	if got != "staging.example.com" {
-		t.Errorf("ActiveHost config.yml fallback: got %q, want %q", got, "staging.example.com")
-	}
-}
-
-// TestActiveHostHostsYMLOverridesConfigYML verifies that hosts.yml default_host
-// takes priority over config.yml default_host.
-func TestActiveHostHostsYMLOverridesConfigYML(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", dir)
-
-	// Write config.yml with a custom default_host
-	cfg := config.Config{ConfigVersion: "1", DefaultHost: "config.example.com"}
-	if err := config.WriteConfig(cfg); err != nil {
-		t.Fatalf("WriteConfig: %v", err)
-	}
-
-	// hosts.yml has its own default_host -- it should win
-	h := config.HostsConfig{DefaultHost: "hosts.example.com"}
-	got := h.ActiveHost("", "")
-	if got != "hosts.example.com" {
-		t.Errorf("hosts.yml should override config.yml: got %q, want %q", got, "hosts.example.com")
-	}
-}
-
-// TestActiveHostFlagOverridesConfigYML verifies that the flag argument wins
-// even when config.yml has a custom default_host.
-func TestActiveHostFlagOverridesConfigYML(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", dir)
-
-	// Write config.yml with a custom default_host
-	cfg := config.Config{ConfigVersion: "1", DefaultHost: "config.example.com"}
-	if err := config.WriteConfig(cfg); err != nil {
-		t.Fatalf("WriteConfig: %v", err)
-	}
-
-	h := config.HostsConfig{}
-	got := h.ActiveHost("flag.example.com", "")
-	if got != "flag.example.com" {
-		t.Errorf("flag should override config.yml: got %q, want %q", got, "flag.example.com")
 	}
 }
 

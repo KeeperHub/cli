@@ -3,7 +3,6 @@ package cmdutil
 import (
 	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/pkg/iostreams"
-	keeperhub "github.com/keeperhub/keeperhub-go"
 )
 
 // Factory is the dependency injection container passed to every command.
@@ -18,12 +17,12 @@ type Factory struct {
 
 	// HTTPClient returns a configured KeeperHub HTTP client for API requests.
 	// The client automatically injects version headers and per-host credentials.
-	HTTPClient func() (*keeperhub.Client, error)
+	HTTPClient func() (*APIClient, error)
 
 	// BaseURL returns the resolved base URL for API requests, accounting for
 	// --host flag, KH_HOST env, and config defaults. Use this instead of
 	// ResolveHost when a cobra.Command is not available (e.g. MCP serve mode).
-	BaseURL func() string
+	BaseURL func() (string, error)
 
 	// OrgID returns the organization ID override from the --org flag.
 	// Returns an empty string when no override is set.

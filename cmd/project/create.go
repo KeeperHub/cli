@@ -47,8 +47,12 @@ func NewCreateCmd(f *cmdutil.Factory) *cobra.Command {
 				return fmt.Errorf("building request body: %w", err)
 			}
 
-			url := config.BaseURL(cmdutil.ResolveHost(cmd, cfg)) + "/api/projects"
-			req, err := client.NewRequest(http.MethodPost, url, bytes.NewReader(bodyBytes))
+			apiBase, err := config.BaseURL(cmdutil.ResolveHost(cmd, cfg))
+			if err != nil {
+				return err
+			}
+			url := apiBase + "/api/projects"
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodPost, url, bytes.NewReader(bodyBytes))
 			if err != nil {
 				return fmt.Errorf("building request: %w", err)
 			}

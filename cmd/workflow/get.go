@@ -48,7 +48,11 @@ func NewGetCmd(f *cmdutil.Factory) *cobra.Command {
 
 			webMode, _ := cmd.Flags().GetBool("web")
 			if webMode {
-				webURL := config.BaseURL(host) + "/workflows/" + workflowID
+				apiBase, err := config.BaseURL(host)
+				if err != nil {
+					return err
+				}
+				webURL := apiBase + "/workflows/" + workflowID
 				fmt.Fprintln(f.IOStreams.Out, webURL)
 				return cmdutil.OpenBrowser(webURL)
 			}
@@ -58,9 +62,13 @@ func NewGetCmd(f *cmdutil.Factory) *cobra.Command {
 				return fmt.Errorf("creating HTTP client: %w", err)
 			}
 
-			url := config.BaseURL(host) + "/api/workflows/" + workflowID
+			apiBase, err := config.BaseURL(host)
+			if err != nil {
+				return err
+			}
+			url := apiBase + "/api/workflows/" + workflowID
 
-			req, err := client.NewRequest(http.MethodGet, url, nil)
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodGet, url, nil)
 			if err != nil {
 				return fmt.Errorf("building request: %w", err)
 			}

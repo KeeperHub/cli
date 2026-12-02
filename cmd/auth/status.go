@@ -3,7 +3,6 @@ package auth
 import (
 	"errors"
 	"fmt"
-	"os"
 
 	"github.com/jedib0t/go-pretty/v6/table"
 	internalauth "github.com/keeperhub/cli/internal/auth"
@@ -20,14 +19,14 @@ var ResolveTokenFunc = func(host string) (internalauth.ResolvedToken, error) {
 }
 
 type statusOutput struct {
-	User           string `json:"user"`
-	Email          string `json:"email"`
-	Org            string `json:"organization"`
-	OrgID          string `json:"organization_id"`
-	Role           string `json:"role"`
-	ExpiresAt      string `json:"expires_at"`
-	Method         string `json:"method"`
-	Host           string `json:"host"`
+	User      string `json:"user"`
+	Email     string `json:"email"`
+	Org       string `json:"organization"`
+	OrgID     string `json:"organization_id"`
+	Role      string `json:"role"`
+	ExpiresAt string `json:"expires_at"`
+	Method    string `json:"method"`
+	Host      string `json:"host"`
 }
 
 func NewStatusCmd(f *cmdutil.Factory) *cobra.Command {
@@ -41,19 +40,16 @@ func NewStatusCmd(f *cmdutil.Factory) *cobra.Command {
   # Show status as JSON
   kh auth status --json`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			hosts, err := config.ReadHosts()
-			if err != nil {
+			if _, err := config.ReadHosts(); err != nil {
 				return err
 			}
 
-			var flagHost string
-			if root := cmd.Root(); root != nil {
-				if fl := root.PersistentFlags().Lookup("host"); fl != nil {
-					flagHost = fl.Value.String()
-				}
+			// A config.yml that cannot be read leaves only its default_host out.
+			cfg, _ := config.ReadConfig()
+			host := cmdutil.ResolveHost(cmd, cfg)
+			if _, err := config.BaseURL(host); err != nil {
+				return err
 			}
-			envHost := os.Getenv("KH_HOST")
-			host := hosts.ActiveHost(flagHost, envHost)
 
 			resolved, err := ResolveTokenFunc(host)
 			if err != nil {

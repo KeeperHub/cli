@@ -38,8 +38,12 @@ func NewDeleteCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 
 			// Fetch tag name for display in the confirmation prompt.
-			listURL := config.BaseURL(cmdutil.ResolveHost(cmd, cfg)) + "/api/tags"
-			listReq, err := client.NewRequest(http.MethodGet, listURL, nil)
+			apiBase, err := config.BaseURL(cmdutil.ResolveHost(cmd, cfg))
+			if err != nil {
+				return err
+			}
+			listURL := apiBase + "/api/tags"
+			listReq, err := http.NewRequestWithContext(cmd.Context(), http.MethodGet, listURL, nil)
 			if err != nil {
 				return fmt.Errorf("building list request: %w", err)
 			}
@@ -81,8 +85,8 @@ func NewDeleteCmd(f *cmdutil.Factory) *cobra.Command {
 				}
 			}
 
-			url := config.BaseURL(cmdutil.ResolveHost(cmd, cfg)) + "/api/tags/" + tagID
-			req, err := client.NewRequest(http.MethodDelete, url, nil)
+			url := apiBase + "/api/tags/" + tagID
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodDelete, url, nil)
 			if err != nil {
 				return fmt.Errorf("building request: %w", err)
 			}

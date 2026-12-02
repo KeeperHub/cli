@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"testing"
@@ -32,8 +33,10 @@ func TestHTTPClientRetry(t *testing.T) {
 	}, "integration-test", ios.ErrOut)
 	require.NoError(t, err)
 
-	url := config.BaseURL(host) + "/api/mcp/schemas"
-	req, err := client.NewRequest(http.MethodGet, url, nil)
+	baseURL, err := config.BaseURL(host)
+	require.NoError(t, err)
+	url := baseURL + "/api/mcp/schemas"
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
 	require.NoError(t, err, "NewRequest should not error")
 
 	resp, err := client.Do(req)
@@ -61,8 +64,10 @@ func TestHTTPClientVersionHeader(t *testing.T) {
 	}, testVersion, ios.ErrOut)
 	require.NoError(t, err)
 
-	url := config.BaseURL(host) + "/api/mcp/schemas"
-	req, err := client.NewRequest(http.MethodGet, url, nil)
+	baseURL, err := config.BaseURL(host)
+	require.NoError(t, err)
+	url := baseURL + "/api/mcp/schemas"
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
 	require.NoError(t, err)
 
 	resp, err := client.Do(req)

@@ -76,9 +76,13 @@ func NewStatusCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 
 			host := cmdutil.ResolveHost(cmd, cfg)
-			url := config.BaseURL(host) + "/api/billing/subscription"
+			apiBase, err := config.BaseURL(host)
+			if err != nil {
+				return err
+			}
+			url := apiBase + "/api/billing/subscription"
 
-			req, err := client.NewRequest(http.MethodGet, url, nil)
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodGet, url, nil)
 			if err != nil {
 				return fmt.Errorf("building request: %w", err)
 			}

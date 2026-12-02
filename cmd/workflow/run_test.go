@@ -25,8 +25,8 @@ func newRunFactory(ios *iostreams.IOStreams, svr *httptest.Server) *cmdutil.Fact
 		Config: func() (config.Config, error) {
 			return config.Config{DefaultHost: svr.URL}, nil
 		},
-		HTTPClient: func() (*keeperhub.Client, error) {
-			return keeperhub.NewClient(keeperhub.ClientOptions{})
+		HTTPClient: func() (*cmdutil.APIClient, error) {
+			return cmdutil.NewAPIClient(keeperhub.ClientOptions{Host: svr.URL}, "1.0.0", nil)
 		},
 	}
 }

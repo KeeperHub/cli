@@ -2,6 +2,7 @@ package cmdutil_test
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -33,7 +34,7 @@ func apiClientRoundTrip(t *testing.T, opts keeperhub.ClientOptions, appVersion, 
 	opts.Host = srv.URL
 	client, err := cmdutil.NewAPIClient(opts, appVersion, errOut)
 	require.NoError(t, err)
-	req, err := client.NewRequest(http.MethodGet, srv.URL+"/test", nil)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL+"/test", nil)
 	require.NoError(t, err)
 	resp, err := client.Do(req)
 	require.NoError(t, err)
@@ -76,7 +77,7 @@ func TestNewAPIClient_VersionHeaderCrossesOriginsCredentialsDoNot(t *testing.T) 
 		Headers: map[string]string{"CF-Access-Client-Secret": "secret"},
 	}, "1.2.3", nil)
 	require.NoError(t, err)
-	req, err := client.NewRequest(http.MethodGet, origin.URL+"/test", nil)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, origin.URL+"/test", nil)
 	require.NoError(t, err)
 	resp, err := client.Do(req)
 	require.NoError(t, err)
@@ -129,7 +130,7 @@ func TestNewAPIClient_ReportsRetryWait(t *testing.T) {
 	var errOut bytes.Buffer
 	client, err := cmdutil.NewAPIClient(keeperhub.ClientOptions{Host: srv.URL}, "1.0.0", &errOut)
 	require.NoError(t, err)
-	req, err := client.NewRequest(http.MethodGet, srv.URL+"/test", nil)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL+"/test", nil)
 	require.NoError(t, err)
 	resp, err := client.Do(req)
 	require.NoError(t, err)
@@ -137,4 +138,25 @@ func TestNewAPIClient_ReportsRetryWait(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 	assert.Equal(t, "server asked to wait, retrying in 1s\n", errOut.String())
+}
+
+func TestAPIClient_RefusesAnotherHostNamingBoth(t *testing.T) {
+	called := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		called = true
+	}))
+	defer srv.Close()
+
+	client, err := cmdutil.NewAPIClient(keeperhub.ClientOptions{Host: "https://app.example.com"}, "1.0.0", nil)
+	require.NoError(t, err)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL+"/api/x", nil)
+	require.NoError(t, err)
+
+	_, err = client.Do(req)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), srv.URL)
+	assert.Contains(t, err.Error(), "https://app.example.com")
+	assert.Contains(t, err.Error(), "--host")
+	assert.False(t, called)
 }

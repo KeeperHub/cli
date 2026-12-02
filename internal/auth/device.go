@@ -42,15 +42,17 @@ func DeviceLogin(host string, ios *iostreams.IOStreams) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
 
-	// Load per-host headers (e.g. CF-Access) from hosts.yml.
-	var hostHeaders map[string]string
-	if hostsCfg, hostsErr := config.ReadHosts(); hostsErr == nil {
-		if entry, ok := hostsCfg.HostEntry(host); ok {
-			hostHeaders = entry.Headers
-		}
+	baseURL, err := config.BaseURL(host)
+	if err != nil {
+		return "", err
 	}
 
-	baseURL := config.BaseURL(host)
+	// Load per-host headers (e.g. CF-Access) from hosts.yml.
+	hostHeaders, err := config.HostHeaders(host)
+	if err != nil {
+		return "", err
+	}
+
 	codeResp, err := requestDeviceCode(ctx, baseURL, hostHeaders)
 	if err != nil {
 		return "", err

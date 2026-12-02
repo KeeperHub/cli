@@ -2,13 +2,12 @@ package config
 
 import keeperhub "github.com/keeperhub/keeperhub-go"
 
-// BaseURL returns host as a KeeperHub base URL without a trailing slash. A
-// host the SDK rejects is returned unchanged, so a request built from it fails
-// in the transport rather than reaching a guessed address.
-func BaseURL(host string) string {
+// BaseURL returns host as a KeeperHub base URL without a trailing slash, or
+// the SDK's error (wrapping keeperhub.ErrInvalidHost) for a host it refuses.
+func BaseURL(host string) (string, error) {
 	u, err := keeperhub.ParseBaseURL(host)
 	if err != nil {
-		return host
+		return "", err
 	}
-	return u.String()
+	return u.String(), nil
 }

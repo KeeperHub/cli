@@ -66,9 +66,13 @@ broken. See 'kh auth-scope'.`,
 				return fmt.Errorf("reading config: %w", err)
 			}
 
-			url := config.BaseURL(cmdutil.ResolveHost(cmd, cfg)) + "/api/auth/organization/list-members"
+			apiBase, err := config.BaseURL(cmdutil.ResolveHost(cmd, cfg))
+			if err != nil {
+				return err
+			}
+			url := apiBase + "/api/auth/organization/list-members"
 
-			req, err := client.NewRequest(http.MethodGet, url, nil)
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodGet, url, nil)
 			if err != nil {
 				return fmt.Errorf("building request: %w", err)
 			}

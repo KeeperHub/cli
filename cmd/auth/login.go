@@ -3,7 +3,6 @@ package auth
 import (
 	"errors"
 	"fmt"
-	"os"
 
 	internalauth "github.com/keeperhub/cli/internal/auth"
 	"github.com/keeperhub/cli/internal/config"
@@ -77,14 +76,9 @@ See also: kh auth status, kh auth logout`,
 				return err
 			}
 
-			var flagHost string
-			if root := cmd.Root(); root != nil {
-				if fl := root.PersistentFlags().Lookup("host"); fl != nil {
-					flagHost = fl.Value.String()
-				}
-			}
-			envHost := os.Getenv("KH_HOST")
-			host := hosts.ActiveHost(flagHost, envHost)
+			// A config.yml that cannot be read leaves only its default_host out.
+			cfg, _ := config.ReadConfig()
+			host := cmdutil.ResolveHost(cmd, cfg)
 
 			withToken, _ := cmd.Flags().GetBool("with-token")
 			force, _ := cmd.Flags().GetBool("force")

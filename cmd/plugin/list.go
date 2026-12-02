@@ -123,8 +123,12 @@ func fetchSchemas(f *cmdutil.Factory, cmd *cobra.Command) (json.RawMessage, erro
 		return nil, fmt.Errorf("reading config: %w", err)
 	}
 
-	url := config.BaseURL(cmdutil.ResolveHost(cmd, cfg)) + "/api/mcp/schemas"
-	req, err := client.NewRequest(http.MethodGet, url, nil)
+	apiBase, err := config.BaseURL(cmdutil.ResolveHost(cmd, cfg))
+	if err != nil {
+		return json.RawMessage{}, err
+	}
+	url := apiBase + "/api/mcp/schemas"
+	req, err := http.NewRequestWithContext(cmd.Context(), http.MethodGet, url, nil)
 	if err != nil {
 		return nil, fmt.Errorf("building request: %w", err)
 	}

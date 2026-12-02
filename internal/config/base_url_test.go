@@ -4,7 +4,9 @@ import (
 	"testing"
 
 	"github.com/keeperhub/cli/internal/config"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestBaseURL(t *testing.T) {
@@ -19,12 +21,20 @@ func TestBaseURL(t *testing.T) {
 		{"https kept", "https://app.keeperhub.com", "https://app.keeperhub.com"},
 		{"trailing slash stripped", "http://localhost:3000/", "http://localhost:3000"},
 		{"bare host trailing slash stripped", "localhost:3000/", "https://localhost:3000"},
-		{"rejected host returned unchanged", "ftp://example.com", "ftp://example.com"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, config.BaseURL(tt.input))
+			got, err := config.BaseURL(tt.input)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
 		})
+	}
+}
+
+func TestBaseURL_RefusesInvalidHost(t *testing.T) {
+	for _, host := range []string{"ftp://example.com", "https://user:secret@example.com", ""} {
+		_, err := config.BaseURL(host)
+		assert.ErrorIs(t, err, keeperhub.ErrInvalidHost, host)
 	}
 }

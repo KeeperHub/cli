@@ -47,10 +47,10 @@ func makeRunFactory(ios *iostreams.IOStreams, host string) *cmdutil.Factory {
 		Config: func() (config.Config, error) {
 			return config.Config{DefaultHost: host}, nil
 		},
-		HTTPClient: func() (*keeperhub.Client, error) {
-			return keeperhub.NewClient(keeperhub.ClientOptions{
+		HTTPClient: func() (*cmdutil.APIClient, error) {
+			return cmdutil.NewAPIClient(keeperhub.ClientOptions{
 				Host: host,
-			})
+			}, "1.0.0", nil)
 		},
 	}
 }

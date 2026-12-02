@@ -49,8 +49,8 @@ func versionDoctorFactory(ios *iostreams.IOStreams, appVersion, minimumHeader st
 		Config: func() (config.Config, error) {
 			return config.Config{DefaultHost: svr.URL}, nil
 		},
-		HTTPClient: func() (*keeperhub.Client, error) {
-			return keeperhub.NewClient(keeperhub.ClientOptions{})
+		HTTPClient: func() (*cmdutil.APIClient, error) {
+			return cmdutil.NewAPIClient(keeperhub.ClientOptions{}, "1.0.0", nil)
 		},
 	}
 }

@@ -58,8 +58,12 @@ func NewCancelCmd(f *cmdutil.Factory) *cobra.Command {
 				}
 			}
 
-			url := config.BaseURL(host) + "/api/executions/" + runID + "/cancel"
-			req, err := httpClient.NewRequest(http.MethodPost, url, nil)
+			apiBase, err := config.BaseURL(host)
+			if err != nil {
+				return err
+			}
+			url := apiBase + "/api/executions/" + runID + "/cancel"
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodPost, url, nil)
 			if err != nil {
 				return fmt.Errorf("creating request: %w", err)
 			}

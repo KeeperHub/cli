@@ -1,6 +1,7 @@
 package execute
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -93,6 +94,10 @@ func NewTransferCmd(f *cmdutil.Factory) *cobra.Command {
 				return err
 			}
 			host := cmdutil.ResolveHost(cmd, cfg)
+			apiBase, err := config.BaseURL(host)
+			if err != nil {
+				return err
+			}
 
 			chain, _ := cmd.Flags().GetString("chain")
 			to, _ := cmd.Flags().GetString("to")
@@ -126,7 +131,7 @@ func NewTransferCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 
 			deadline := time.Now().Add(timeout)
-			resp, err := postIdempotentJSON(client, config.BaseURL(host)+"/api/execute/transfer", bodyBytes, idemKey, deadline)
+			resp, err := postIdempotentJSON(cmd.Context(), client, apiBase+"/api/execute/transfer", bodyBytes, idemKey, deadline)
 			if err != nil {
 				return err
 			}
@@ -164,7 +169,7 @@ func NewTransferCmd(f *cmdutil.Factory) *cobra.Command {
 				return nil
 			}
 
-			return pollExecStatus(f, client, host, execResp.ExecutionID, timeout, p)
+			return pollExecStatus(cmd.Context(), f, client, host, execResp.ExecutionID, timeout, p)
 		},
 	}
 
@@ -195,11 +200,11 @@ func printTransferResult(p *output.Printer, execResp *transferResponse) error {
 	})
 }
 
-func pollExecStatus(f *cmdutil.Factory, client *keeperhub.Client, host, executionID string, timeout time.Duration, p *output.Printer) error {
+func pollExecStatus(ctx context.Context, f *cmdutil.Factory, client *cmdutil.APIClient, host, executionID string, timeout time.Duration, p *output.Printer) error {
 	deadline := time.Now().Add(timeout)
 
 	for {
-		statusResp, delay, serverSaysTerminal, err := fetchExecStatus(client, host, executionID)
+		statusResp, delay, serverSaysTerminal, err := fetchExecStatus(ctx, client, host, executionID)
 		if err != nil {
 			var apiErr *keeperhub.APIError
 			// R6: tolerate cold-start 404 until the wait deadline.
@@ -249,9 +254,13 @@ func pollExecStatus(f *cmdutil.Factory, client *keeperhub.Client, host, executio
 
 // fetchExecStatus returns the execution status, the delay the server asked us to wait before
 // polling again, and whether the server declared the execution terminal via a hint of 0.
-func fetchExecStatus(client *keeperhub.Client, host, executionID string) (*ExecStatusResponse, time.Duration, bool, error) {
-	url := config.BaseURL(host) + "/api/execute/" + executionID + "/status"
-	req, err := client.NewRequest(http.MethodGet, url, nil)
+func fetchExecStatus(ctx context.Context, client *cmdutil.APIClient, host, executionID string) (*ExecStatusResponse, time.Duration, bool, error) {
+	apiBase, err := config.BaseURL(host)
+	if err != nil {
+		return nil, 0, false, err
+	}
+	url := apiBase + "/api/execute/" + executionID + "/status"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, 0, false, err
 	}

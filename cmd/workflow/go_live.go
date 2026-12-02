@@ -68,8 +68,12 @@ func NewGoLiveCmd(f *cmdutil.Factory) *cobra.Command {
 				return err
 			}
 
-			url := config.BaseURL(host) + "/api/workflows/" + workflowID + "/go-live"
-			req, err := client.NewRequest(http.MethodPut, url, bytes.NewReader(bodyBytes))
+			apiBase, err := config.BaseURL(host)
+			if err != nil {
+				return err
+			}
+			url := apiBase + "/api/workflows/" + workflowID + "/go-live"
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodPut, url, bytes.NewReader(bodyBytes))
 			if err != nil {
 				return err
 			}

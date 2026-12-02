@@ -38,8 +38,12 @@ func NewDeleteCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 
 			// Fetch project name for display in the confirmation prompt.
-			listURL := config.BaseURL(cmdutil.ResolveHost(cmd, cfg)) + "/api/projects"
-			listReq, err := client.NewRequest(http.MethodGet, listURL, nil)
+			apiBase, err := config.BaseURL(cmdutil.ResolveHost(cmd, cfg))
+			if err != nil {
+				return err
+			}
+			listURL := apiBase + "/api/projects"
+			listReq, err := http.NewRequestWithContext(cmd.Context(), http.MethodGet, listURL, nil)
 			if err != nil {
 				return fmt.Errorf("building list request: %w", err)
 			}
@@ -81,8 +85,8 @@ func NewDeleteCmd(f *cmdutil.Factory) *cobra.Command {
 				}
 			}
 
-			url := config.BaseURL(cmdutil.ResolveHost(cmd, cfg)) + "/api/projects/" + projectID
-			req, err := client.NewRequest(http.MethodDelete, url, nil)
+			url := apiBase + "/api/projects/" + projectID
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodDelete, url, nil)
 			if err != nil {
 				return fmt.Errorf("building request: %w", err)
 			}

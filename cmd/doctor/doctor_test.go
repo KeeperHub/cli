@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -30,8 +31,8 @@ func newDoctorFactory(ios *iostreams.IOStreams, svr *httptest.Server) *cmdutil.F
 		Config: func() (config.Config, error) {
 			return config.Config{DefaultHost: svr.URL}, nil
 		},
-		HTTPClient: func() (*keeperhub.Client, error) {
-			return keeperhub.NewClient(keeperhub.ClientOptions{})
+		HTTPClient: func() (*cmdutil.APIClient, error) {
+			return cmdutil.NewAPIClient(keeperhub.ClientOptions{}, "1.0.0", nil)
 		},
 	}
 }
@@ -540,4 +541,70 @@ func TestDoctorCmd_AgenticNotConfiguredIsNotAWarning(t *testing.T) {
 	out := runDoctor(t, svr)
 
 	assert.Contains(t, out, "[pass] Agentic Wallet: not configured")
+}
+
+func TestDoctorCmd_InvalidHostFailsOnce(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	ios, outBuf, _, _ := iostreams.Test()
+	f := &cmdutil.Factory{
+		AppVersion: "1.2.3",
+		IOStreams:  ios,
+		Config: func() (config.Config, error) {
+			return config.Config{DefaultHost: "ftp://example.com"}, nil
+		},
+	}
+
+	err := doctor.NewTestableCmd(f).Execute([]string{})
+
+	require.ErrorIs(t, err, keeperhub.ErrInvalidHost)
+	assert.Empty(t, outBuf.String(), "no check runs against a host the client refuses")
+}
+
+func TestDoctorCmd_ReservedHostsYMLHeaderFailsOnce(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	require.NoError(t, config.WriteHosts(config.HostsConfig{
+		Hosts: map[string]config.HostConfig{"app.example.com": {Headers: map[string]string{"Authorization": "Bearer x"}}},
+	}))
+	ios, outBuf, _, _ := iostreams.Test()
+	f := &cmdutil.Factory{
+		AppVersion: "1.2.3",
+		IOStreams:  ios,
+		Config: func() (config.Config, error) {
+			return config.Config{DefaultHost: "app.example.com"}, nil
+		},
+	}
+
+	err := doctor.NewTestableCmd(f).Execute([]string{})
+
+	require.ErrorContains(t, err, "hosts.yml sets the Authorization header for app.example.com")
+	assert.Empty(t, outBuf.String())
+}
+
+func TestDoctorCmd_HostFlagIsHonoured(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("KH_HOST", "")
+	var mu sync.Mutex
+	var paths []string
+	svr := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		paths = append(paths, r.URL.Path)
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer svr.Close()
+	ios, _, _, _ := iostreams.Test()
+	f := &cmdutil.Factory{
+		AppVersion: "1.2.3",
+		IOStreams:  ios,
+		Config: func() (config.Config, error) {
+			return config.Config{DefaultHost: "config-host.invalid"}, nil
+		},
+	}
+
+	_ = doctor.NewTestableCmd(f).Execute([]string{"--host", svr.URL})
+
+	mu.Lock()
+	defer mu.Unlock()
+	assert.Contains(t, paths, "/api/health", "doctor must check the --host it was given")
 }

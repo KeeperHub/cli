@@ -51,8 +51,8 @@ func BuildInputSchema(action ActionSchema) map[string]any {
 // tool per action. Tool names use underscore separators (e.g. "web3_transfer").
 // If the schemas fetch fails, a warning is logged to stderr and the server
 // starts with zero tools -- this is intentional per design.
-func RegisterTools(server *mcp.Server, f *cmdutil.Factory) error {
-	schemas, err := fetchMCPSchemas(f)
+func RegisterTools(ctx context.Context, server *mcp.Server, f *cmdutil.Factory) error {
+	schemas, err := fetchMCPSchemas(ctx, f)
 	if err != nil {
 		fmt.Fprintf(f.IOStreams.ErrOut, "Warning: could not fetch MCP schemas: %v\n", err)
 		fmt.Fprintln(f.IOStreams.ErrOut, "Server starting with zero tools.")
@@ -99,8 +99,11 @@ func MakeToolHandler(f *cmdutil.Factory, actionType string) mcp.ToolHandler {
 			return nil, fmt.Errorf("creating HTTP client: %w", err)
 		}
 
-		url := f.BaseURL() + "/api/execute/" + actionType
-		httpReq, err := client.NewRequest(http.MethodPost, url, bytes.NewReader(bodyBytes))
+		baseURL, err := f.BaseURL()
+		if err != nil {
+			return nil, err
+		}
+		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/api/execute/"+actionType, bytes.NewReader(bodyBytes))
 		if err != nil {
 			return nil, fmt.Errorf("building request: %w", err)
 		}
@@ -172,7 +175,10 @@ func makeStaticHandler(
 			return nil, fmt.Errorf("creating HTTP client: %w", err)
 		}
 
-		baseURL := f.BaseURL()
+		baseURL, err := f.BaseURL()
+		if err != nil {
+			return nil, err
+		}
 		targetURL := buildURL(args, baseURL)
 
 		var body io.Reader
@@ -184,7 +190,7 @@ func makeStaticHandler(
 			body = bytes.NewReader(bodyBytes)
 		}
 
-		httpReq, err := client.NewRequest(method, targetURL, body)
+		httpReq, err := http.NewRequestWithContext(ctx, method, targetURL, body)
 		if err != nil {
 			return nil, fmt.Errorf("building request: %w", err)
 		}

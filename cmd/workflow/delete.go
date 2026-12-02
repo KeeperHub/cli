@@ -60,11 +60,15 @@ func NewDeleteCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 			host := cmdutil.ResolveHost(cmd, cfg)
 
-			url := config.BaseURL(host) + "/api/workflows/" + workflowID
+			apiBase, err := config.BaseURL(host)
+			if err != nil {
+				return err
+			}
+			url := apiBase + "/api/workflows/" + workflowID
 			if force {
 				url += "?force=true"
 			}
-			req, err := client.NewRequest(http.MethodDelete, url, nil)
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodDelete, url, nil)
 			if err != nil {
 				return err
 			}

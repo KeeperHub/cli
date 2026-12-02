@@ -18,11 +18,11 @@ import (
 )
 
 func newWFListFactory(server *httptest.Server, ios *iostreams.IOStreams) *cmdutil.Factory {
-	client, clientErr := keeperhub.NewClient(keeperhub.ClientOptions{Host: server.URL})
+	client, clientErr := cmdutil.NewAPIClient(keeperhub.ClientOptions{Host: server.URL}, "1.0.0", nil)
 	return &cmdutil.Factory{
 		AppVersion: "1.0.0",
 		IOStreams:  ios,
-		HTTPClient: func() (*keeperhub.Client, error) { return client, clientErr },
+		HTTPClient: func() (*cmdutil.APIClient, error) { return client, clientErr },
 		Config:     func() (config.Config, error) { return config.Config{DefaultHost: server.URL}, nil },
 	}
 }
