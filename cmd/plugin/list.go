@@ -9,9 +9,10 @@ import (
 
 	"github.com/jedib0t/go-pretty/v6/table"
 	"github.com/keeperhub/cli/internal/cache"
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -122,8 +123,12 @@ func fetchSchemas(f *cmdutil.Factory, cmd *cobra.Command) (json.RawMessage, erro
 		return nil, fmt.Errorf("reading config: %w", err)
 	}
 
-	url := khhttp.BuildBaseURL(cmdutil.ResolveHost(cmd, cfg)) + "/api/mcp/schemas"
-	req, err := client.NewRequest(http.MethodGet, url, nil)
+	apiBase, err := config.BaseURL(cmdutil.ResolveHost(cmd, cfg))
+	if err != nil {
+		return json.RawMessage{}, err
+	}
+	url := apiBase + "/api/mcp/schemas"
+	req, err := http.NewRequestWithContext(cmd.Context(), http.MethodGet, url, nil)
 	if err != nil {
 		return nil, fmt.Errorf("building request: %w", err)
 	}
@@ -135,7 +140,7 @@ func fetchSchemas(f *cmdutil.Factory, cmd *cobra.Command) (json.RawMessage, erro
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, khhttp.NewAPIError(resp)
+		return nil, keeperhub.NewAPIError(resp)
 	}
 
 	body, err := io.ReadAll(resp.Body)

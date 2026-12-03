@@ -9,19 +9,19 @@ import (
 
 	"github.com/keeperhub/cli/cmd/tag"
 	"github.com/keeperhub/cli/internal/config"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func newTagFactory(server *httptest.Server, ios *iostreams.IOStreams) *cmdutil.Factory {
-	client := khhttp.NewClient(khhttp.ClientOptions{Host: server.URL, AppVersion: "1.0.0"})
+	client, clientErr := cmdutil.NewAPIClient(keeperhub.ClientOptions{Host: server.URL}, "1.0.0", nil)
 	return &cmdutil.Factory{
 		AppVersion: "1.0.0",
-		IOStreams:   ios,
-		HTTPClient: func() (*khhttp.Client, error) { return client, nil },
+		IOStreams:  ios,
+		HTTPClient: func() (*cmdutil.APIClient, error) { return client, clientErr },
 		Config:     func() (config.Config, error) { return config.Config{DefaultHost: server.URL}, nil },
 	}
 }

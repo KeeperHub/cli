@@ -3,12 +3,15 @@
 package integration
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"testing"
 
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/internal/config"
+	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -24,15 +27,16 @@ func TestHTTPClientRetry(t *testing.T) {
 	host := testHost()
 	ios := iostreams.System()
 
-	client := khhttp.NewClient(khhttp.ClientOptions{
-		Host:       host,
-		Token:      apiKey,
-		AppVersion: "integration-test",
-		IOStreams:   ios,
-	})
+	client, err := cmdutil.NewAPIClient(keeperhub.ClientOptions{
+		Host:  host,
+		Token: apiKey,
+	}, "integration-test", ios.ErrOut)
+	require.NoError(t, err)
 
-	url := khhttp.BuildBaseURL(host) + "/api/mcp/schemas"
-	req, err := client.NewRequest(http.MethodGet, url, nil)
+	baseURL, err := config.BaseURL(host)
+	require.NoError(t, err)
+	url := baseURL + "/api/mcp/schemas"
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
 	require.NoError(t, err, "NewRequest should not error")
 
 	resp, err := client.Do(req)
@@ -54,15 +58,16 @@ func TestHTTPClientVersionHeader(t *testing.T) {
 	ios := iostreams.System()
 	const testVersion = "test-1.2.3"
 
-	client := khhttp.NewClient(khhttp.ClientOptions{
-		Host:       host,
-		Token:      apiKey,
-		AppVersion: testVersion,
-		IOStreams:   ios,
-	})
+	client, err := cmdutil.NewAPIClient(keeperhub.ClientOptions{
+		Host:  host,
+		Token: apiKey,
+	}, testVersion, ios.ErrOut)
+	require.NoError(t, err)
 
-	url := khhttp.BuildBaseURL(host) + "/api/mcp/schemas"
-	req, err := client.NewRequest(http.MethodGet, url, nil)
+	baseURL, err := config.BaseURL(host)
+	require.NoError(t, err)
+	url := baseURL + "/api/mcp/schemas"
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
 	require.NoError(t, err)
 
 	resp, err := client.Do(req)

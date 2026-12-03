@@ -10,7 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/pkg/iostreams"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/stretchr/testify/require"
 )
 
@@ -250,4 +252,31 @@ func deviceLoginInternal(host string, ios *iostreams.IOStreams, client *http.Cli
 			return "", fmt.Errorf("unexpected error: %s", tr.Error)
 		}
 	}
+}
+
+func TestDeviceLogin_RefusesInvalidHost(t *testing.T) {
+	ios, _, _, _ := iostreams.Test()
+
+	_, err := DeviceLogin("https://user:secret@example.com", ios)
+
+	require.ErrorIs(t, err, keeperhub.ErrInvalidHost)
+	require.ErrorIs(t, err, keeperhub.ErrHostCredentials)
+}
+
+func TestDeviceLogin_RefusesReservedHostsYMLHeader(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	called := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		called = true
+	}))
+	defer srv.Close()
+	require.NoError(t, config.WriteHosts(config.HostsConfig{
+		Hosts: map[string]config.HostConfig{srv.URL: {Headers: map[string]string{"KeeperHub-Version": "9"}}},
+	}))
+	ios, _, _, _ := iostreams.Test()
+
+	_, err := DeviceLogin(srv.URL, ios)
+
+	require.ErrorContains(t, err, "hosts.yml sets the KeeperHub-Version header")
+	require.False(t, called, "device login must not contact the server")
 }

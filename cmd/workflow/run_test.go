@@ -11,9 +11,9 @@ import (
 
 	"github.com/keeperhub/cli/cmd/workflow"
 	"github.com/keeperhub/cli/internal/config"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -21,15 +21,12 @@ import (
 func newRunFactory(ios *iostreams.IOStreams, svr *httptest.Server) *cmdutil.Factory {
 	return &cmdutil.Factory{
 		AppVersion: "1.0.0",
-		IOStreams:   ios,
+		IOStreams:  ios,
 		Config: func() (config.Config, error) {
 			return config.Config{DefaultHost: svr.URL}, nil
 		},
-		HTTPClient: func() (*khhttp.Client, error) {
-			return khhttp.NewClient(khhttp.ClientOptions{
-				AppVersion: "1.0.0",
-				IOStreams:   ios,
-			}), nil
+		HTTPClient: func() (*cmdutil.APIClient, error) {
+			return cmdutil.NewAPIClient(keeperhub.ClientOptions{Host: svr.URL}, "1.0.0", nil)
 		},
 	}
 }
@@ -208,4 +205,25 @@ func readBody(r *http.Request) ([]byte, error) {
 	buf := &bytes.Buffer{}
 	_, err := buf.ReadFrom(r.Body)
 	return buf.Bytes(), err
+}
+
+func TestRunIsNotReplayedOnServerError(t *testing.T) {
+	var posts int
+	svr := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			posts++
+		}
+		// Retry-After would let a retry go out at once, so a replay cannot hide behind backoff.
+		w.Header().Set("Retry-After", "0")
+		w.WriteHeader(http.StatusBadGateway)
+		_, _ = w.Write([]byte(`{"error":"upstream failed"}`))
+	}))
+	defer svr.Close()
+
+	ios, _, _, _ := iostreams.Test()
+	err := runViaParent(newRunFactory(ios, svr), []string{"wf-abc"})
+
+	require.Error(t, err)
+	assert.Equal(t, "HTTP 502: upstream failed", err.Error())
+	assert.Equal(t, 1, posts, "a workflow run must not be sent twice")
 }

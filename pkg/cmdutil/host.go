@@ -7,27 +7,17 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// ResolveHost resolves the target host using the priority chain:
-// --host flag > KH_HOST env > cfg.DefaultHost > "app.keeperhub.com".
+// ResolveHost returns the host for cmd, reading the root --host flag and
+// KH_HOST and applying config.ResolveHost, the one chain both the API client
+// and command URLs use.
 func ResolveHost(cmd *cobra.Command, cfg config.Config) string {
+	var flagHost string
 	if cmd != nil {
-		root := cmd.Root()
-		if root != nil {
+		if root := cmd.Root(); root != nil {
 			if fl := root.PersistentFlags().Lookup("host"); fl != nil {
-				if v := fl.Value.String(); v != "" {
-					return v
-				}
+				flagHost = fl.Value.String()
 			}
 		}
 	}
-
-	if env := os.Getenv("KH_HOST"); env != "" {
-		return env
-	}
-
-	if cfg.DefaultHost != "" {
-		return cfg.DefaultHost
-	}
-
-	return "app.keeperhub.com"
+	return config.ResolveHost(flagHost, os.Getenv("KH_HOST"), cfg)
 }

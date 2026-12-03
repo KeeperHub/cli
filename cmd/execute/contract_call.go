@@ -8,10 +8,11 @@ import (
 	"time"
 
 	"github.com/jedib0t/go-pretty/v6/table"
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/execrecovery"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -53,6 +54,10 @@ func NewContractCallCmd(f *cmdutil.Factory) *cobra.Command {
 				return err
 			}
 			host := cmdutil.ResolveHost(cmd, cfg)
+			apiBase, err := config.BaseURL(host)
+			if err != nil {
+				return err
+			}
 
 			chain, _ := cmd.Flags().GetString("chain")
 			contract, _ := cmd.Flags().GetString("contract")
@@ -95,7 +100,7 @@ func NewContractCallCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 
 			deadline := time.Now().Add(timeout)
-			resp, err := postIdempotentJSON(client, khhttp.BuildBaseURL(host)+"/api/execute/contract-call", bodyBytes, idemKey, deadline)
+			resp, err := postIdempotentJSON(cmd.Context(), client, apiBase+"/api/execute/contract-call", bodyBytes, idemKey, deadline)
 			if err != nil {
 				return err
 			}
@@ -138,10 +143,10 @@ func NewContractCallCmd(f *cmdutil.Factory) *cobra.Command {
 					return nil
 				}
 
-				return pollExecStatus(f, client, host, writeResp.ExecutionID, timeout, p)
+				return pollExecStatus(cmd.Context(), f, client, host, writeResp.ExecutionID, timeout, p)
 
 			default:
-				return khhttp.NewAPIError(resp)
+				return keeperhub.NewAPIError(resp)
 			}
 		},
 	}

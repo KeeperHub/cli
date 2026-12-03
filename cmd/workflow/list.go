@@ -1,6 +1,7 @@
 package workflow
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,9 +10,10 @@ import (
 	"strconv"
 
 	"github.com/jedib0t/go-pretty/v6/table"
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -56,7 +58,7 @@ const maxListPageSize = 200
 // would make a truncated page indistinguishable from the real end of the
 // list. An out-of-range limit should surface as the 400 the API already
 // returns for it, not be masked.
-func fetchWorkflowPage(client *khhttp.Client, host, project, tag string, limit, offset int) ([]Workflow, error) {
+func fetchWorkflowPage(ctx context.Context, client *cmdutil.APIClient, host, project, tag string, limit, offset int) ([]Workflow, error) {
 	query := url.Values{}
 	query.Set("limit", strconv.Itoa(limit))
 	if offset > 0 {
@@ -68,9 +70,13 @@ func fetchWorkflowPage(client *khhttp.Client, host, project, tag string, limit, 
 	if tag != "" {
 		query.Set("tagId", tag)
 	}
-	reqURL := khhttp.BuildBaseURL(host) + "/api/workflows?" + query.Encode()
+	apiBase, err := config.BaseURL(host)
+	if err != nil {
+		return nil, err
+	}
+	reqURL := apiBase + "/api/workflows?" + query.Encode()
 
-	req, err := client.NewRequest(http.MethodGet, reqURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("building request: %w", err)
 	}
@@ -88,7 +94,7 @@ func fetchWorkflowPage(client *khhttp.Client, host, project, tag string, limit, 
 		return nil, cmdutil.RateLimitError{Err: errors.New("rate limit exceeded")}
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, khhttp.NewAPIError(resp)
+		return nil, keeperhub.NewAPIError(resp)
 	}
 
 	var workflows []Workflow
@@ -107,7 +113,7 @@ func fetchWorkflowPage(client *khhttp.Client, host, project, tag string, limit, 
 // list ended, it issues one more 1-row probe request so hasMore reports
 // accurately whether more workflows exist, instead of guessing from a full
 // final page.
-func fetchWorkflows(client *khhttp.Client, host, project, tag string, limit int) (result []Workflow, hasMore bool, err error) {
+func fetchWorkflows(ctx context.Context, client *cmdutil.APIClient, host, project, tag string, limit int) (result []Workflow, hasMore bool, err error) {
 	offset := 0
 	for {
 		pageSize := maxListPageSize
@@ -121,7 +127,7 @@ func fetchWorkflows(client *khhttp.Client, host, project, tag string, limit int)
 			}
 		}
 
-		page, err := fetchWorkflowPage(client, host, project, tag, pageSize, offset)
+		page, err := fetchWorkflowPage(ctx, client, host, project, tag, pageSize, offset)
 		if err != nil {
 			return nil, false, err
 		}
@@ -135,7 +141,7 @@ func fetchWorkflows(client *khhttp.Client, host, project, tag string, limit int)
 	}
 
 	if limit > 0 {
-		probe, err := fetchWorkflowPage(client, host, project, tag, 1, offset)
+		probe, err := fetchWorkflowPage(ctx, client, host, project, tag, 1, offset)
 		if err != nil {
 			return nil, false, err
 		}
@@ -221,7 +227,7 @@ scope the (possibly paginated) query to one project or tag.`, maxListPageSize, m
 
 			host := cmdutil.ResolveHost(cmd, cfg)
 
-			workflows, hasMore, err := fetchWorkflows(client, host, project, tag, effectiveLimit)
+			workflows, hasMore, err := fetchWorkflows(cmd.Context(), client, host, project, tag, effectiveLimit)
 			if err != nil {
 				return err
 			}

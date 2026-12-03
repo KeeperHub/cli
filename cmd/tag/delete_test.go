@@ -86,3 +86,26 @@ func TestDeleteCmd_AliasRM(t *testing.T) {
 	assert.True(t, *deleteCalled)
 	assert.Contains(t, outBuf.String(), "tag-002")
 }
+
+func TestDeleteCmd_ListServerErrorShowsAPIError(t *testing.T) {
+	deleteCalled := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodDelete {
+			deleteCalled = true
+		}
+		// Retry-After keeps the client from backing off between retries.
+		w.Header().Set("Retry-After", "0")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(`{"error":"maintenance","request_id":"req_9"}`))
+	}))
+	defer server.Close()
+
+	ios, _, _, _ := iostreams.Test()
+	cmd := tag.NewTagCmd(newTagFactory(server, ios))
+	cmd.SetArgs([]string{"delete", "id-1", "--yes"})
+	err := cmd.Execute()
+
+	require.Error(t, err)
+	assert.Equal(t, "HTTP 503: maintenance (request_id: req_9)", err.Error())
+	assert.False(t, deleteCalled, "nothing is deleted when the tags cannot be listed")
+}

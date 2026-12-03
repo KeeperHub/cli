@@ -2,15 +2,17 @@ package workflow
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/jedib0t/go-pretty/v6/table"
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -73,8 +75,12 @@ See also: kh r st, kh r l`,
 			}
 			host := cmdutil.ResolveHost(cmd, cfg)
 
-			execURL := khhttp.BuildBaseURL(host) + "/api/workflow/" + workflowID + "/execute"
-			req, err := client.NewRequest(http.MethodPost, execURL, bytes.NewBufferString("{}"))
+			apiBase, err := config.BaseURL(host)
+			if err != nil {
+				return err
+			}
+			execURL := apiBase + "/api/workflow/" + workflowID + "/execute"
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodPost, execURL, bytes.NewBufferString("{}"))
 			if err != nil {
 				return err
 			}
@@ -87,7 +93,7 @@ See also: kh r st, kh r l`,
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusAccepted {
-				return khhttp.NewAPIError(resp)
+				return keeperhub.NewAPIError(resp)
 			}
 
 			var execResp executeResponse
@@ -105,7 +111,7 @@ See also: kh r st, kh r l`,
 				return nil
 			}
 
-			return runWaitLoop(f, client, host, execResp.ExecutionID, timeout, p)
+			return runWaitLoop(cmd.Context(), f, client, host, execResp.ExecutionID, timeout, p)
 		},
 	}
 
@@ -115,7 +121,7 @@ See also: kh r st, kh r l`,
 	return cmd
 }
 
-func runWaitLoop(f *cmdutil.Factory, client *khhttp.Client, host, executionID string, timeout time.Duration, p *output.Printer) error {
+func runWaitLoop(ctx context.Context, f *cmdutil.Factory, client *cmdutil.APIClient, host, executionID string, timeout time.Duration, p *output.Printer) error {
 	deadline := time.Now().Add(timeout)
 	pollInterval := 2 * time.Second
 
@@ -128,7 +134,7 @@ func runWaitLoop(f *cmdutil.Factory, client *khhttp.Client, host, executionID st
 			return fmt.Errorf("timeout after %s: run %s timed out", timeout, executionID)
 		}
 
-		sr, err := fetchStatus(client, host, executionID)
+		sr, err := fetchStatus(ctx, client, host, executionID)
 		if err != nil {
 			return err
 		}
@@ -180,9 +186,13 @@ func runWaitLoop(f *cmdutil.Factory, client *khhttp.Client, host, executionID st
 	return nil
 }
 
-func fetchStatus(client *khhttp.Client, host, executionID string) (*statusResponse, error) {
-	statusURL := khhttp.BuildBaseURL(host) + "/api/workflows/executions/" + executionID + "/status"
-	req, err := client.NewRequest(http.MethodGet, statusURL, nil)
+func fetchStatus(ctx context.Context, client *cmdutil.APIClient, host, executionID string) (*statusResponse, error) {
+	apiBase, err := config.BaseURL(host)
+	if err != nil {
+		return nil, err
+	}
+	statusURL := apiBase + "/api/workflows/executions/" + executionID + "/status"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, statusURL, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -194,7 +204,7 @@ func fetchStatus(client *khhttp.Client, host, executionID string) (*statusRespon
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, khhttp.NewAPIError(resp)
+		return nil, keeperhub.NewAPIError(resp)
 	}
 
 	var sr statusResponse

@@ -7,9 +7,10 @@ import (
 	"net/http"
 
 	"github.com/jedib0t/go-pretty/v6/table"
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -37,10 +38,13 @@ func NewSwitchCmd(f *cmdutil.Factory) *cobra.Command {
 				return fmt.Errorf("reading config: %w", err)
 			}
 
-			baseURL := khhttp.BuildBaseURL(cmdutil.ResolveHost(cmd, cfg))
+			baseURL, err := config.BaseURL(cmdutil.ResolveHost(cmd, cfg))
+			if err != nil {
+				return err
+			}
 
 			// Step 1: Resolve slug to organization ID.
-			listReq, err := client.NewRequest(http.MethodGet, baseURL+"/api/organizations", nil)
+			listReq, err := http.NewRequestWithContext(cmd.Context(), http.MethodGet, baseURL+"/api/organizations", nil)
 			if err != nil {
 				return fmt.Errorf("building request: %w", err)
 			}
@@ -52,7 +56,7 @@ func NewSwitchCmd(f *cmdutil.Factory) *cobra.Command {
 			defer listResp.Body.Close()
 
 			if listResp.StatusCode != http.StatusOK {
-				return khhttp.NewAPIError(listResp)
+				return keeperhub.NewAPIError(listResp)
 			}
 
 			var orgs []Organization
@@ -77,7 +81,7 @@ func NewSwitchCmd(f *cmdutil.Factory) *cobra.Command {
 				return fmt.Errorf("encoding request body: %w", err)
 			}
 
-			setActiveReq, err := client.NewRequest(http.MethodPost, baseURL+"/api/auth/organization/set-active", bytes.NewReader(bodyBytes))
+			setActiveReq, err := http.NewRequestWithContext(cmd.Context(), http.MethodPost, baseURL+"/api/auth/organization/set-active", bytes.NewReader(bodyBytes))
 			if err != nil {
 				return fmt.Errorf("building set-active request: %w", err)
 			}
@@ -90,7 +94,7 @@ func NewSwitchCmd(f *cmdutil.Factory) *cobra.Command {
 			defer setActiveResp.Body.Close()
 
 			if setActiveResp.StatusCode != http.StatusOK {
-				return khhttp.NewAPIError(setActiveResp)
+				return keeperhub.NewAPIError(setActiveResp)
 			}
 
 			var sessionResult map[string]interface{}

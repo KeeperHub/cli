@@ -1,6 +1,7 @@
 package execute
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -9,7 +10,6 @@ import (
 
 	"github.com/jedib0t/go-pretty/v6/table"
 	"github.com/keeperhub/cli/internal/execrecovery"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/spf13/cobra"
@@ -99,14 +99,14 @@ See also: kh r st, kh ex transfer, kh ex cc`,
 			p := output.NewPrinter(f.IOStreams, cmd)
 
 			if !watch {
-				sr, _, _, fetchErr := fetchExecStatus(client, host, executionID)
+				sr, _, _, fetchErr := fetchExecStatus(cmd.Context(), client, host, executionID)
 				if fetchErr != nil {
 					return fetchErr
 				}
 				return renderExecStatusChecked(p, f, sr, requireVerified)
 			}
 
-			return watchExecStatus(f, client, host, executionID, requireVerified, p)
+			return watchExecStatus(cmd.Context(), f, client, host, executionID, requireVerified, p)
 		},
 	}
 
@@ -206,11 +206,11 @@ func verifyExecReceipts(sr *ExecStatusResponse) error {
 	return nil
 }
 
-func watchExecStatus(f *cmdutil.Factory, client *khhttp.Client, host, executionID string, requireVerified bool, p *output.Printer) error {
+func watchExecStatus(ctx context.Context, f *cmdutil.Factory, client *cmdutil.APIClient, host, executionID string, requireVerified bool, p *output.Printer) error {
 	isTTY := f.IOStreams.IsTerminal()
 
 	for {
-		sr, delay, serverSaysTerminal, err := fetchExecStatus(client, host, executionID)
+		sr, delay, serverSaysTerminal, err := fetchExecStatus(ctx, client, host, executionID)
 		if err != nil {
 			// HTTP 404 is terminal for --watch (mistyped id / other org).
 			// Cold-start 404 tolerance lives only in pollExecStatus (--wait).

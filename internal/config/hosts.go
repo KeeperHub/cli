@@ -8,10 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"gopkg.in/yaml.v3"
 )
-
-const defaultHost = "app.keeperhub.com"
 
 // HostConfig holds per-host authentication and connection details.
 type HostConfig struct {
@@ -66,22 +65,24 @@ func WriteHosts(cfg HostsConfig) error {
 	return nil
 }
 
-// ActiveHost resolves the active host using the priority chain:
-// flagHost > envHost > h.DefaultHost > config.yml DefaultHost > "app.keeperhub.com"
-func (h *HostsConfig) ActiveHost(flagHost, envHost string) string {
+// ResolveHost picks the KeeperHub host for both the API client and the URLs
+// commands build: flagHost, then envHost, then the hosts.yml default_host,
+// then cfg.DefaultHost, then keeperhub.DefaultHost. An unreadable hosts.yml
+// is skipped.
+func ResolveHost(flagHost, envHost string, cfg Config) string {
 	if flagHost != "" {
 		return flagHost
 	}
 	if envHost != "" {
 		return envHost
 	}
-	if h.DefaultHost != "" {
-		return h.DefaultHost
+	if hosts, err := ReadHosts(); err == nil && hosts.DefaultHost != "" {
+		return hosts.DefaultHost
 	}
-	if cfg, err := ReadConfig(); err == nil && cfg.DefaultHost != "" && cfg.DefaultHost != defaultHost {
+	if cfg.DefaultHost != "" {
 		return cfg.DefaultHost
 	}
-	return defaultHost
+	return keeperhub.DefaultHost
 }
 
 // HostEntry looks up the HostConfig for the given hostname.

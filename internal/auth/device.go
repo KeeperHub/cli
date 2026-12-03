@@ -13,10 +13,14 @@ import (
 	"time"
 
 	"github.com/keeperhub/cli/internal/config"
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/internal/version"
 	"github.com/keeperhub/cli/pkg/iostreams"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"golang.org/x/term"
 )
+
+// deviceClient sends device-flow requests; credentials never follow a redirect to another origin.
+var deviceClient = &http.Client{CheckRedirect: keeperhub.RedirectPolicy(version.CLIHeader)}
 
 type deviceCodeResponse struct {
 	DeviceCode              string `json:"device_code"`
@@ -38,15 +42,17 @@ func DeviceLogin(host string, ios *iostreams.IOStreams) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
 
-	// Load per-host headers (e.g. CF-Access) from hosts.yml.
-	var hostHeaders map[string]string
-	if hostsCfg, hostsErr := config.ReadHosts(); hostsErr == nil {
-		if entry, ok := hostsCfg.HostEntry(host); ok {
-			hostHeaders = entry.Headers
-		}
+	baseURL, err := config.BaseURL(host)
+	if err != nil {
+		return "", err
 	}
 
-	baseURL := khhttp.BuildBaseURL(host)
+	// Load per-host headers (e.g. CF-Access) from hosts.yml.
+	hostHeaders, err := config.HostHeaders(host)
+	if err != nil {
+		return "", err
+	}
+
 	codeResp, err := requestDeviceCode(ctx, baseURL, hostHeaders)
 	if err != nil {
 		return "", err
@@ -89,7 +95,7 @@ func requestDeviceCode(ctx context.Context, baseURL string, headers map[string]s
 		req.Header.Set(k, v)
 	}
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := deviceClient.Do(req)
 	if err != nil {
 		return deviceCodeResponse{}, fmt.Errorf("requesting device code: %w", err)
 	}
@@ -162,7 +168,7 @@ func checkDeviceToken(ctx context.Context, baseURL, deviceCode string, headers m
 		req.Header.Set(k, v)
 	}
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := deviceClient.Do(req)
 	if err != nil {
 		return deviceTokenResponse{}, fmt.Errorf("polling device token: %w", err)
 	}

@@ -9,9 +9,9 @@ import (
 
 	"github.com/keeperhub/cli/cmd/run"
 	"github.com/keeperhub/cli/internal/config"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 )
 
 func makeStatusServer(t *testing.T, responses []map[string]any) *httptest.Server {
@@ -47,11 +47,10 @@ func makeRunFactory(ios *iostreams.IOStreams, host string) *cmdutil.Factory {
 		Config: func() (config.Config, error) {
 			return config.Config{DefaultHost: host}, nil
 		},
-		HTTPClient: func() (*khhttp.Client, error) {
-			return khhttp.NewClient(khhttp.ClientOptions{
-				Host:      host,
-				IOStreams: ios,
-			}), nil
+		HTTPClient: func() (*cmdutil.APIClient, error) {
+			return cmdutil.NewAPIClient(keeperhub.ClientOptions{
+				Host: host,
+			}, "1.0.0", nil)
 		},
 	}
 }

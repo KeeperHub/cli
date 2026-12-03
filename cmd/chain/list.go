@@ -7,10 +7,11 @@ import (
 	"net/http"
 
 	"github.com/jedib0t/go-pretty/v6/table"
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/internal/rpc"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -81,9 +82,13 @@ func fetchChains(f *cmdutil.Factory, cmd *cobra.Command) ([]rpc.ChainInfo, error
 	}
 
 	host := cmdutil.ResolveHost(cmd, cfg)
-	url := khhttp.BuildBaseURL(host) + "/api/chains"
+	apiBase, err := config.BaseURL(host)
+	if err != nil {
+		return nil, err
+	}
+	url := apiBase + "/api/chains"
 
-	req, err := client.NewRequest(http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(cmd.Context(), http.MethodGet, url, nil)
 	if err != nil {
 		return nil, fmt.Errorf("building request: %w", err)
 	}
@@ -95,7 +100,7 @@ func fetchChains(f *cmdutil.Factory, cmd *cobra.Command) ([]rpc.ChainInfo, error
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, khhttp.NewAPIError(resp)
+		return nil, keeperhub.NewAPIError(resp)
 	}
 
 	body, err := io.ReadAll(resp.Body)

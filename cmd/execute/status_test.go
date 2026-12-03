@@ -10,21 +10,19 @@ import (
 
 	"github.com/keeperhub/cli/cmd/execute"
 	"github.com/keeperhub/cli/internal/config"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 )
 
 func newStatusFactory(ios *iostreams.IOStreams, srv *httptest.Server) *cmdutil.Factory {
-	client := khhttp.NewClient(khhttp.ClientOptions{
-		Host:       srv.URL,
-		AppVersion: "test",
-		IOStreams:  ios,
-	})
+	client, clientErr := cmdutil.NewAPIClient(keeperhub.ClientOptions{
+		Host: srv.URL,
+	}, "1.0.0", nil)
 	return &cmdutil.Factory{
 		IOStreams: ios,
-		HTTPClient: func() (*khhttp.Client, error) {
-			return client, nil
+		HTTPClient: func() (*cmdutil.APIClient, error) {
+			return client, clientErr
 		},
 		Config: func() (config.Config, error) {
 			return config.Config{DefaultHost: srv.URL}, nil

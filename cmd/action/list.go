@@ -6,9 +6,10 @@ import (
 	"net/http"
 
 	"github.com/jedib0t/go-pretty/v6/table"
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -57,12 +58,16 @@ func NewListCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 
 			host := cmdutil.ResolveHost(cmd, cfg)
-			apiURL := khhttp.BuildBaseURL(host) + "/api/integrations"
+			apiBase, err := config.BaseURL(host)
+			if err != nil {
+				return err
+			}
+			apiURL := apiBase + "/api/integrations"
 			if category != "" {
 				apiURL += "?category=" + category
 			}
 
-			req, err := client.NewRequest(http.MethodGet, apiURL, nil)
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodGet, apiURL, nil)
 			if err != nil {
 				return fmt.Errorf("building request: %w", err)
 			}
@@ -74,7 +79,7 @@ func NewListCmd(f *cmdutil.Factory) *cobra.Command {
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusOK {
-				return khhttp.NewAPIError(resp)
+				return keeperhub.NewAPIError(resp)
 			}
 
 			var integrations []Integration

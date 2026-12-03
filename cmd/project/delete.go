@@ -7,8 +7,9 @@ import (
 	"net/http"
 	"strings"
 
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -37,8 +38,12 @@ func NewDeleteCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 
 			// Fetch project name for display in the confirmation prompt.
-			listURL := khhttp.BuildBaseURL(cmdutil.ResolveHost(cmd, cfg)) + "/api/projects"
-			listReq, err := client.NewRequest(http.MethodGet, listURL, nil)
+			apiBase, err := config.BaseURL(cmdutil.ResolveHost(cmd, cfg))
+			if err != nil {
+				return err
+			}
+			listURL := apiBase + "/api/projects"
+			listReq, err := http.NewRequestWithContext(cmd.Context(), http.MethodGet, listURL, nil)
 			if err != nil {
 				return fmt.Errorf("building list request: %w", err)
 			}
@@ -47,6 +52,10 @@ func NewDeleteCmd(f *cmdutil.Factory) *cobra.Command {
 				return fmt.Errorf("fetching projects: %w", err)
 			}
 			defer listResp.Body.Close()
+
+			if listResp.StatusCode != http.StatusOK {
+				return keeperhub.NewAPIError(listResp)
+			}
 
 			var projects []Project
 			if err := json.NewDecoder(listResp.Body).Decode(&projects); err != nil {
@@ -76,8 +85,8 @@ func NewDeleteCmd(f *cmdutil.Factory) *cobra.Command {
 				}
 			}
 
-			url := khhttp.BuildBaseURL(cmdutil.ResolveHost(cmd, cfg)) + "/api/projects/" + projectID
-			req, err := client.NewRequest(http.MethodDelete, url, nil)
+			url := apiBase + "/api/projects/" + projectID
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodDelete, url, nil)
 			if err != nil {
 				return fmt.Errorf("building request: %w", err)
 			}
@@ -89,7 +98,7 @@ func NewDeleteCmd(f *cmdutil.Factory) *cobra.Command {
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusOK {
-				return khhttp.NewAPIError(resp)
+				return keeperhub.NewAPIError(resp)
 			}
 
 			fmt.Fprintf(f.IOStreams.Out, "Deleted project %s\n", projectID)

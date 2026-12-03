@@ -7,7 +7,9 @@ import (
 	"strings"
 	"time"
 
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/internal/config"
+	"github.com/keeperhub/cli/internal/version"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 )
 
 // AuthMethod describes how the token was resolved.
@@ -66,21 +68,37 @@ type orgMembership struct {
 // For session tokens, calls /api/auth/get-session.
 // For API keys (kh_ prefix), validates via /api/workflows and returns basic info.
 func FetchTokenInfo(host, token string) (TokenInfo, error) {
-	if strings.HasPrefix(token, "kh_") {
-		return fetchAPIKeyInfo(host, token)
+	baseURL, err := config.BaseURL(host)
+	if err != nil {
+		return TokenInfo{}, err
 	}
-	return fetchSessionInfo(host, token)
+	if strings.HasPrefix(token, "kh_") {
+		return fetchAPIKeyInfo(host, baseURL, token)
+	}
+	return fetchSessionInfo(host, baseURL, token)
 }
 
-func fetchSessionInfo(host, token string) (TokenInfo, error) {
-	client := &http.Client{Timeout: 10 * time.Second}
-
-	req, err := http.NewRequest(http.MethodGet, khhttp.BuildBaseURL(host)+"/api/auth/get-session", nil)
+// newTokenRequest builds a GET to path on baseURL that carries token and the
+// host's hosts.yml headers; a refused hosts.yml header is returned as is.
+func newTokenRequest(host, baseURL, path, token string) (*http.Request, error) {
+	req, err := http.NewRequest(http.MethodGet, baseURL+path, nil)
 	if err != nil {
-		return TokenInfo{}, fmt.Errorf("creating session request: %w", err)
+		return nil, fmt.Errorf("creating request: %w", err)
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
-	khhttp.ApplyHostHeaders(req, host)
+	if err := config.ApplyHostHeaders(req, host); err != nil {
+		return nil, err
+	}
+	return req, nil
+}
+
+func fetchSessionInfo(host, baseURL, token string) (TokenInfo, error) {
+	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: keeperhub.RedirectPolicy(version.CLIHeader)}
+
+	req, err := newTokenRequest(host, baseURL, "/api/auth/get-session", token)
+	if err != nil {
+		return TokenInfo{}, err
+	}
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -118,7 +136,7 @@ func fetchSessionInfo(host, token string) (TokenInfo, error) {
 
 	// Attempt to fetch org name and role; failure is non-fatal.
 	if info.OrgID != "" {
-		orgName, role := fetchOrgDetails(client, host, token, info.OrgID)
+		orgName, role := fetchOrgDetails(client, host, baseURL, token, info.OrgID)
 		info.OrgName = orgName
 		info.Role = role
 	}
@@ -135,23 +153,17 @@ func fetchSessionInfo(host, token string) (TokenInfo, error) {
 // fetchAPIKeyInfo validates an API key by calling an authenticated endpoint.
 // API keys don't have session data, so we probe /api/workflows to confirm
 // the key is accepted and extract org info from the response context.
-func fetchAPIKeyInfo(host, token string) (TokenInfo, error) {
-	client := &http.Client{Timeout: 10 * time.Second}
+func fetchAPIKeyInfo(host, baseURL, token string) (TokenInfo, error) {
+	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: keeperhub.RedirectPolicy(version.CLIHeader)}
 
 	// Must be an endpoint that requires auth. This previously probed
 	// /api/workflows, which resolves auth with required:false and answers 200
 	// with an empty list to anonymous callers - so every string beginning with
 	// kh_ validated, including revoked and fabricated keys.
-	req, err := http.NewRequest(
-		http.MethodGet,
-		khhttp.BuildBaseURL(host)+khhttp.CredentialProbePath,
-		nil,
-	)
+	req, err := newTokenRequest(host, baseURL, CredentialProbePath, token)
 	if err != nil {
-		return TokenInfo{}, fmt.Errorf("creating validation request: %w", err)
+		return TokenInfo{}, err
 	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	khhttp.ApplyHostHeaders(req, host)
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -179,13 +191,11 @@ func fetchAPIKeyInfo(host, token string) (TokenInfo, error) {
 	}, nil
 }
 
-func fetchOrgDetails(client *http.Client, host, token, orgID string) (string, string) {
-	req, err := http.NewRequest(http.MethodGet, khhttp.BuildBaseURL(host)+"/api/organizations/"+orgID, nil)
+func fetchOrgDetails(client *http.Client, host, baseURL, token, orgID string) (string, string) {
+	req, err := newTokenRequest(host, baseURL, "/api/organizations/"+orgID, token)
 	if err != nil {
 		return "", ""
 	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	khhttp.ApplyHostHeaders(req, host)
 
 	resp, err := client.Do(req)
 	if err != nil || resp.StatusCode != http.StatusOK {

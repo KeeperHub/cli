@@ -6,7 +6,7 @@ import (
 	"os"
 	"os/exec"
 
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/spf13/cobra"
 )
@@ -38,7 +38,10 @@ func runNpxWallet(f *cmdutil.Factory, cmd *cobra.Command, subcmd string, args []
 		return fmt.Errorf("reading kh config: %w", cfgErr)
 	}
 	host := cmdutil.ResolveHost(cmd, cfg)
-	baseURL := khhttp.BuildBaseURL(host)
+	baseURL, err := config.BaseURL(host)
+	if err != nil {
+		return err
+	}
 
 	// Use -p to name the package explicitly and keeperhub-wallet to name the
 	// binary. Without -p, npx tries to infer the binary from the package name;

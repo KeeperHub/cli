@@ -1,6 +1,7 @@
 package project_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -9,19 +10,19 @@ import (
 
 	"github.com/keeperhub/cli/cmd/project"
 	"github.com/keeperhub/cli/internal/config"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func newProjectFactory(server *httptest.Server, ios *iostreams.IOStreams) *cmdutil.Factory {
-	client := khhttp.NewClient(khhttp.ClientOptions{Host: server.URL, AppVersion: "1.0.0"})
+	client, clientErr := cmdutil.NewAPIClient(keeperhub.ClientOptions{Host: server.URL}, "1.0.0", nil)
 	return &cmdutil.Factory{
 		AppVersion: "1.0.0",
-		IOStreams:   ios,
-		HTTPClient: func() (*khhttp.Client, error) { return client, nil },
+		IOStreams:  ios,
+		HTTPClient: func() (*cmdutil.APIClient, error) { return client, clientErr },
 		Config:     func() (config.Config, error) { return config.Config{DefaultHost: server.URL}, nil },
 	}
 }
@@ -122,4 +123,41 @@ func TestListCmd_JQ(t *testing.T) {
 
 	out := strings.TrimSpace(outBuf.String())
 	assert.Equal(t, `"Alpha"`, out)
+}
+
+func TestListCmd_PersistentServerErrorShowsAPIError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Retry-After keeps the client from backing off between retries.
+		w.Header().Set("Retry-After", "0")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(`{"error":"maintenance","request_id":"req_9"}`))
+	}))
+	defer server.Close()
+
+	ios, _, _, _ := iostreams.Test()
+	cmd := project.NewProjectCmd(newProjectFactory(server, ios))
+	cmd.SetArgs([]string{"list"})
+	err := cmd.Execute()
+
+	require.Error(t, err)
+	assert.Equal(t, "HTTP 503: maintenance (request_id: req_9)", err.Error())
+}
+
+func TestListCmd_CancelledContextSendsNothing(t *testing.T) {
+	called := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		called = true
+	}))
+	defer server.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	ios, _, _, _ := iostreams.Test()
+	cmd := project.NewProjectCmd(newProjectFactory(server, ios))
+	cmd.SetContext(ctx)
+	cmd.SetArgs([]string{"list"})
+	err := cmd.Execute()
+
+	require.ErrorIs(t, err, context.Canceled)
+	assert.False(t, called, "a cancelled command must not reach the server")
 }

@@ -2,13 +2,15 @@ package execute
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"net/http"
 	"time"
 
 	"github.com/keeperhub/cli/internal/execrecovery"
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/pkg/cmdutil"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 )
 
 const inProgressBackoff = 200 * time.Millisecond
@@ -21,10 +23,10 @@ const inProgressBackoffMax = 2 * time.Second
 //
 //	idempotency_in_progress -> retry the same key until deadline
 //	idempotency_conflict    -> fail; never mint a new key
-func postIdempotentJSON(client *khhttp.Client, url string, body []byte, idemKey string, deadline time.Time) (*http.Response, error) {
+func postIdempotentJSON(ctx context.Context, client *cmdutil.APIClient, url string, body []byte, idemKey string, deadline time.Time) (*http.Response, error) {
 	backoff := inProgressBackoff
 	for {
-		req, err := client.NewRequest(http.MethodPost, url, bytes.NewReader(body))
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 		if err != nil {
 			return nil, err
 		}
@@ -71,6 +73,6 @@ func postIdempotentJSON(client *khhttp.Client, url string, body []byte, idemKey 
 		if msg == "" {
 			msg = http.StatusText(http.StatusConflict)
 		}
-		return nil, &khhttp.APIError{StatusCode: http.StatusConflict, Body: raw, Message: msg}
+		return nil, &keeperhub.APIError{StatusCode: http.StatusConflict, Body: raw, Message: msg}
 	}
 }

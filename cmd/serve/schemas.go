@@ -1,13 +1,14 @@
 package serve
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 )
 
 // SchemasResponse is the correct shape of the /api/mcp/schemas response.
@@ -32,14 +33,17 @@ type ActionSchema struct {
 }
 
 // fetchMCPSchemas fetches and decodes the /api/mcp/schemas response.
-func fetchMCPSchemas(f *cmdutil.Factory) (*SchemasResponse, error) {
+func fetchMCPSchemas(ctx context.Context, f *cmdutil.Factory) (*SchemasResponse, error) {
 	client, err := f.HTTPClient()
 	if err != nil {
 		return nil, fmt.Errorf("creating HTTP client: %w", err)
 	}
 
-	url := f.BaseURL() + "/api/mcp/schemas"
-	req, err := client.NewRequest(http.MethodGet, url, nil)
+	baseURL, err := f.BaseURL()
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/api/mcp/schemas", nil)
 	if err != nil {
 		return nil, fmt.Errorf("building request: %w", err)
 	}
@@ -51,7 +55,7 @@ func fetchMCPSchemas(f *cmdutil.Factory) (*SchemasResponse, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, khhttp.NewAPIError(resp)
+		return nil, keeperhub.NewAPIError(resp)
 	}
 
 	body, err := io.ReadAll(resp.Body)

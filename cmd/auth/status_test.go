@@ -1,6 +1,7 @@
 package auth_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -9,6 +10,7 @@ import (
 	internalauth "github.com/keeperhub/cli/internal/auth"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 )
 
 func TestStatusCmd_ShowsUserDetails(t *testing.T) {
@@ -192,5 +194,27 @@ func TestStatusCmd_JSONOutput(t *testing.T) {
 	}
 	if !strings.Contains(out, "user@example.com") {
 		t.Errorf("expected email value in JSON, got: %q", out)
+	}
+}
+
+func TestStatusCmd_InvalidHostFailsBeforeResolvingToken(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("KH_HOST", "ftp://example.com")
+	ios, _, _, _ := iostreams.Test()
+	resolveCalled := false
+	auth.ResolveTokenFunc = func(host string) (internalauth.ResolvedToken, error) {
+		resolveCalled = true
+		return internalauth.ResolvedToken{Host: host}, nil
+	}
+
+	cmd := auth.NewStatusCmd(&cmdutil.Factory{IOStreams: ios})
+	cmd.SetArgs([]string{})
+	err := cmd.Execute()
+
+	if !errors.Is(err, keeperhub.ErrInvalidHost) {
+		t.Fatalf("expected an invalid host error, got %v", err)
+	}
+	if resolveCalled {
+		t.Fatal("token resolution must not run for an invalid host")
 	}
 }

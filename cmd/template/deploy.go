@@ -6,9 +6,10 @@ import (
 	"fmt"
 	"net/http"
 
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -48,7 +49,11 @@ func NewDeployCmd(f *cmdutil.Factory) *cobra.Command {
 			}
 
 			host := cmdutil.ResolveHost(cmd, cfg)
-			url := khhttp.BuildBaseURL(host) + "/api/workflows/" + templateID + "/duplicate"
+			apiBase, err := config.BaseURL(host)
+			if err != nil {
+				return err
+			}
+			url := apiBase + "/api/workflows/" + templateID + "/duplicate"
 
 			var bodyData map[string]interface{}
 			if name != "" {
@@ -62,7 +67,7 @@ func NewDeployCmd(f *cmdutil.Factory) *cobra.Command {
 				return fmt.Errorf("encoding request body: %w", err)
 			}
 
-			req, err := client.NewRequest(http.MethodPost, url, bytes.NewReader(bodyBytes))
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodPost, url, bytes.NewReader(bodyBytes))
 			if err != nil {
 				return fmt.Errorf("building request: %w", err)
 			}
@@ -75,7 +80,7 @@ func NewDeployCmd(f *cmdutil.Factory) *cobra.Command {
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
-				return khhttp.NewAPIError(resp)
+				return keeperhub.NewAPIError(resp)
 			}
 
 			var result duplicateResponse

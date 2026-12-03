@@ -9,9 +9,9 @@ import (
 
 	"github.com/keeperhub/cli/cmd/workflow"
 	"github.com/keeperhub/cli/internal/config"
-	khhttp "github.com/keeperhub/cli/internal/http"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -20,15 +20,12 @@ import (
 func newPauseFactory(ios *iostreams.IOStreams, svr *httptest.Server) *cmdutil.Factory {
 	return &cmdutil.Factory{
 		AppVersion: "1.0.0",
-		IOStreams:   ios,
+		IOStreams:  ios,
 		Config: func() (config.Config, error) {
 			return config.Config{DefaultHost: svr.URL}, nil
 		},
-		HTTPClient: func() (*khhttp.Client, error) {
-			return khhttp.NewClient(khhttp.ClientOptions{
-				AppVersion: "1.0.0",
-				IOStreams:   ios,
-			}), nil
+		HTTPClient: func() (*cmdutil.APIClient, error) {
+			return cmdutil.NewAPIClient(keeperhub.ClientOptions{Host: svr.URL}, "1.0.0", nil)
 		},
 	}
 }

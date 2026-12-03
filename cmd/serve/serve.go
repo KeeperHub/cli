@@ -36,7 +36,7 @@ valid JSON-RPC 2.0 messages appear on stdout.`,
 				return fmt.Errorf("serve requires --mcp flag")
 			}
 
-			return runServeMCP(f)
+			return runServeMCP(cmd.Context(), f)
 		},
 	}
 
@@ -48,7 +48,7 @@ valid JSON-RPC 2.0 messages appear on stdout.`,
 // runServeMCP starts the MCP stdio server. The very first operation redirects
 // IOStreams.Out to stderr so that no accidental writes (from factory calls,
 // warnings, etc.) contaminate the stdout JSON-RPC channel.
-func runServeMCP(f *cmdutil.Factory) error {
+func runServeMCP(ctx context.Context, f *cmdutil.Factory) error {
 	// CRITICAL: redirect all IOStreams output to stderr before any other work.
 	// Any non-JSON-RPC bytes on stdout break the MCP protocol.
 	f.IOStreams.Out = os.Stderr
@@ -58,7 +58,7 @@ func runServeMCP(f *cmdutil.Factory) error {
 		Version: f.AppVersion,
 	}, nil)
 
-	if err := RegisterTools(server, f); err != nil {
+	if err := RegisterTools(ctx, server, f); err != nil {
 		fmt.Fprintf(f.IOStreams.ErrOut, "Warning: tool registration failed: %v\n", err)
 	}
 

@@ -2,7 +2,6 @@ package auth
 
 import (
 	"fmt"
-	"os"
 
 	internalauth "github.com/keeperhub/cli/internal/auth"
 	"github.com/keeperhub/cli/internal/config"
@@ -37,19 +36,13 @@ See also: kh auth login, kh auth status`,
   # Log out of a specific host
   kh auth logout --host staging.keeperhub.io`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			hosts, err := config.ReadHosts()
-			if err != nil {
+			if _, err := config.ReadHosts(); err != nil {
 				return err
 			}
 
-			var flagHost string
-			if root := cmd.Root(); root != nil {
-				if fl := root.PersistentFlags().Lookup("host"); fl != nil {
-					flagHost = fl.Value.String()
-				}
-			}
-			envHost := os.Getenv("KH_HOST")
-			host := hosts.ActiveHost(flagHost, envHost)
+			// A config.yml that cannot be read leaves only its default_host out.
+			cfg, _ := config.ReadConfig()
+			host := cmdutil.ResolveHost(cmd, cfg)
 
 			if err := DeleteTokenFunc(host); err != nil {
 				return fmt.Errorf("removing token from keyring: %w", err)

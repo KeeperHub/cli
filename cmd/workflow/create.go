@@ -8,9 +8,10 @@ import (
 	"os"
 
 	"github.com/jedib0t/go-pretty/v6/table"
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -165,8 +166,12 @@ surfaces at execution time.`,
 				return err
 			}
 
-			url := khhttp.BuildBaseURL(host) + "/api/workflows/create"
-			req, err := client.NewRequest(http.MethodPost, url, bytes.NewReader(bodyBytes))
+			apiBase, err := config.BaseURL(host)
+			if err != nil {
+				return err
+			}
+			url := apiBase + "/api/workflows/create"
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodPost, url, bytes.NewReader(bodyBytes))
 			if err != nil {
 				return err
 			}
@@ -182,7 +187,7 @@ surfaces at execution time.`,
 				return fmt.Errorf("HTTP 401: unauthorized, run 'kh auth login' first")
 			}
 			if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
-				return khhttp.NewAPIError(resp)
+				return keeperhub.NewAPIError(resp)
 			}
 
 			var result createResponse

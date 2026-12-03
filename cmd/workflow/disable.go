@@ -9,9 +9,10 @@ import (
 	"strings"
 
 	"github.com/jedib0t/go-pretty/v6/table"
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/internal/config"
 	"github.com/keeperhub/cli/internal/output"
 	"github.com/keeperhub/cli/pkg/cmdutil"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/spf13/cobra"
 )
 
@@ -73,8 +74,12 @@ See also: kh workflow enable`,
 				return err
 			}
 
-			url := khhttp.BuildBaseURL(host) + "/api/workflows/" + workflowID
-			req, err := client.NewRequest(http.MethodPatch, url, bytes.NewReader(bodyBytes))
+			apiBase, err := config.BaseURL(host)
+			if err != nil {
+				return err
+			}
+			url := apiBase + "/api/workflows/" + workflowID
+			req, err := http.NewRequestWithContext(cmd.Context(), http.MethodPatch, url, bytes.NewReader(bodyBytes))
 			if err != nil {
 				return err
 			}
@@ -87,7 +92,7 @@ See also: kh workflow enable`,
 			defer resp.Body.Close()
 
 			if resp.StatusCode != http.StatusOK {
-				return khhttp.NewAPIError(resp)
+				return keeperhub.NewAPIError(resp)
 			}
 
 			var result map[string]interface{}

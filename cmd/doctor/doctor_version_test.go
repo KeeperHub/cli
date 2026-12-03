@@ -4,7 +4,7 @@ package doctor_test
 // pass, and never compare against anything -- the server had no way to tell an
 // out-of-date CLI that it was behind. These tests pin the comparison against
 // the KH-Minimum-CLI-Version header the server advertises on /api/*
-// (khhttp.MinimumVersionHeader).
+// (version.MinimumHeader).
 
 import (
 	"net/http"
@@ -14,9 +14,10 @@ import (
 
 	"github.com/keeperhub/cli/cmd/doctor"
 	"github.com/keeperhub/cli/internal/config"
-	khhttp "github.com/keeperhub/cli/internal/http"
+	"github.com/keeperhub/cli/internal/version"
 	"github.com/keeperhub/cli/pkg/cmdutil"
 	"github.com/keeperhub/cli/pkg/iostreams"
+	keeperhub "github.com/keeperhub/keeperhub-go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -36,7 +37,7 @@ func cliVersionLine(out string) string {
 func versionDoctorFactory(ios *iostreams.IOStreams, appVersion, minimumHeader string) *cmdutil.Factory {
 	svr := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if minimumHeader != "" && strings.HasPrefix(r.URL.Path, "/api/") {
-			w.Header().Set(khhttp.MinimumVersionHeader, minimumHeader)
+			w.Header().Set(version.MinimumHeader, minimumHeader)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
@@ -48,11 +49,8 @@ func versionDoctorFactory(ios *iostreams.IOStreams, appVersion, minimumHeader st
 		Config: func() (config.Config, error) {
 			return config.Config{DefaultHost: svr.URL}, nil
 		},
-		HTTPClient: func() (*khhttp.Client, error) {
-			return khhttp.NewClient(khhttp.ClientOptions{
-				AppVersion: appVersion,
-				IOStreams:  ios,
-			}), nil
+		HTTPClient: func() (*cmdutil.APIClient, error) {
+			return cmdutil.NewAPIClient(keeperhub.ClientOptions{}, "1.0.0", nil)
 		},
 	}
 }
