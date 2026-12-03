@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.16.0](https://github.com/KeeperHub/cli/compare/v0.15.0...v0.16.0) (2026-12-03)
+
+
+### Features
+
+* build the CLI on the keeperhub-go SDK and resolve one host ([#117](https://github.com/KeeperHub/cli/issues/117)) ([0169014](https://github.com/KeeperHub/cli/commit/0169014156e4517a3d3de697430f03e7c3196af6))
+* enable pagination ([daa3328](https://github.com/KeeperHub/cli/commit/daa33288d0790678dea6167b5994b964431152de))
+* paginate list past the API's page cap ([99d9d03](https://github.com/KeeperHub/cli/commit/99d9d037f3323db2c739a64bcedc6627976f0023))
+
+
+### Bug Fixes
+
+* build releases with a patched Go toolchain ([#118](https://github.com/KeeperHub/cli/issues/118)) ([5e25dff](https://github.com/KeeperHub/cli/commit/5e25dff00df50a58a3c0cb1f59d30b200266247a))
+* KEEP-1331 decode billing subscription response (overageCharges array + usage keys) ([#113](https://github.com/KeeperHub/cli/issues/113)) ([13e5b44](https://github.com/KeeperHub/cli/commit/13e5b4420cc0e569e7846893f638a51659f9864e))
+* **workflow:** reject --limit below 1 instead of paginating everything ([400d685](https://github.com/KeeperHub/cli/commit/400d685e2f70d978503c4bd63d14046862889431))
+* **workflow:** stop clamping list page size before the API call ([b2234e4](https://github.com/KeeperHub/cli/commit/b2234e43b5991d9e116a18e230beeaedc97936fe))
+
 ## [0.15.0](https://github.com/KeeperHub/cli/compare/v0.14.1...v0.15.0) (2026-08-18)
 
 
