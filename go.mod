@@ -2,6 +2,8 @@ module github.com/keeperhub/cli
 
 go 1.25.0
 
+toolchain go1.26.11
+
 require (
 	github.com/99designs/keyring v1.2.2
 	github.com/creativeprojects/go-selfupdate v1.5.2
