@@ -15,7 +15,11 @@ jobs:
         with:
           version: latest
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.os == 'ubuntu-latest' && 'test' || format('test ({0})', matrix.os) }}
+    strategy: {fail-fast: false, matrix: {os: [ubuntu-latest, windows-latest]}}
+    continue-on-error: ${{ matrix.os == 'windows-latest' }}
+    defaults: {run: {shell: bash}}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
